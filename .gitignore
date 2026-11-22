@@ -13,6 +13,7 @@ dist/
 
 # Rust and Tauri
 src-tauri/target/
+src-tauri/gen/
 
 # Editors and OS
 .DS_Store
