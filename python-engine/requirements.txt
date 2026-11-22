@@ -1,0 +1,7 @@
+# Runtime dependencies for the VisualSweep Python sidecar.
+Pillow==13.0.0
+ImageHash==4.3.2
+pyinstaller==6.22.3
+
+# Development and test dependencies.
+pytest==9.2.0
