@@ -38,6 +38,17 @@ describe("workspace pages", () => {
     expect(screen.getByRole("heading", { name: "Scan" })).toBeTruthy();
   });
 
+  it("reviews and quarantines selected results", () => {
+    renderPage(<ResultsPage />);
+    expect(screen.getByText("Exact duplicate")).toBeTruthy();
+    expect(screen.getByText("Visually similar")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select IMG_2041 (1).jpg" }));
+    const move = screen.getByRole("button", { name: "Move 1 to Quarantine" });
+    expect(move.getAttribute("disabled")).toBeNull();
+    fireEvent.click(move);
+    expect(screen.queryByText("IMG_2041 (1).jpg")).toBeNull();
+  });
+
   it("renders the Results page", () => {
     renderPage(<ResultsPage />);
     expect(screen.getByRole("heading", { name: "Results" })).toBeTruthy();
