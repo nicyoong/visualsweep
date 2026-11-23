@@ -6,6 +6,7 @@ describe("thumbnail placeholders", () => {
     const url = thumbnailUrl("ocean");
     expect(url.startsWith("data:image/svg+xml")).toBe(true);
     expect(decodeURIComponent(url)).toContain("linearGradient");
+    expect(decodeURIComponent(url)).toContain("feTurbulence");
   });
 
   it("uses a fallback for unknown tones", () => {
