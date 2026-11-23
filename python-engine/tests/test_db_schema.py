@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from database.schema import SCHEMA_VERSION, get_schema_version, migrate
+from database.schema import MIGRATIONS, SCHEMA_VERSION, get_schema_version, migrate
 
 
 @pytest.fixture
@@ -32,3 +32,16 @@ def test_newer_schema_is_rejected(connection):
     connection.execute("PRAGMA user_version = 999")
     with pytest.raises(RuntimeError):
         migrate(connection)
+
+
+def test_scan_and_quarantine_tables_exist(connection):
+    migrate(connection)
+    objects = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
+    assert {
+        "scan_history", "idx_scan_root",
+        "quarantine_history", "idx_quarantine_path", "idx_quarantine_restored",
+    } <= objects
+
+
+def test_schema_version_tracks_migration_count():
+    assert SCHEMA_VERSION == len(MIGRATIONS) == 3

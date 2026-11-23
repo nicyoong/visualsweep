@@ -34,7 +34,54 @@ def _create_images(connection: sqlite3.Connection) -> None:
         connection.execute(f"CREATE INDEX IF NOT EXISTS {name} ON images ({column})")
 
 
-MIGRATIONS: tuple[Migration, ...] = (_create_images,)
+def _create_scan_history(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS scan_history (
+            scan_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            root_directory TEXT NOT NULL,
+            started_ns INTEGER NOT NULL,
+            ended_ns INTEGER,
+            images_found INTEGER NOT NULL DEFAULT 0 CHECK (images_found >= 0),
+            images_processed INTEGER NOT NULL DEFAULT 0 CHECK (images_processed >= 0),
+            images_failed INTEGER NOT NULL DEFAULT 0 CHECK (images_failed >= 0)
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_scan_root "
+        "ON scan_history (root_directory, started_ns)"
+    )
+
+
+def _create_quarantine_history(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS quarantine_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            path TEXT NOT NULL,
+            original_location TEXT NOT NULL,
+            quarantine_location TEXT NOT NULL UNIQUE,
+            file_size INTEGER NOT NULL CHECK (file_size >= 0),
+            operation_ns INTEGER NOT NULL,
+            restored INTEGER NOT NULL DEFAULT 0 CHECK (restored IN (0, 1))
+        )
+        """
+    )
+    for name, column in (
+        ("idx_quarantine_path", "path"),
+        ("idx_quarantine_restored", "restored"),
+    ):
+        connection.execute(
+            f"CREATE INDEX IF NOT EXISTS {name} ON quarantine_history ({column})"
+        )
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    _create_images,
+    _create_scan_history,
+    _create_quarantine_history,
+)
 SCHEMA_VERSION = len(MIGRATIONS)
 
 
