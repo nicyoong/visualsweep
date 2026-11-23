@@ -48,3 +48,37 @@ def get_image(db: Database, path: str) -> ImageRecord | None:
             f"SELECT {COLUMN_LIST} FROM images WHERE path = ?", (path,)
         ).fetchone()
     return ImageRecord(*row) if row is not None else None
+
+
+def update_image(db: Database, path: str, **changes: object) -> bool:
+    """Update selected columns and report whether the record existed."""
+    allowed = set(COLUMNS) - {"path"}
+    if not changes or not set(changes) <= allowed:
+        raise ValueError("changes must be non empty and use known columns")
+    assignments = ", ".join(f"{name} = ?" for name in changes)
+    with db.transaction() as connection:
+        cursor = connection.execute(
+            f"UPDATE images SET {assignments} WHERE path = ?",
+            (*changes.values(), path),
+        )
+    return cursor.rowcount > 0
+
+
+def remove_image(db: Database, path: str) -> bool:
+    """Delete a record and report whether one was removed."""
+    with db.transaction() as connection:
+        cursor = connection.execute("DELETE FROM images WHERE path = ?", (path,))
+    return cursor.rowcount > 0
+
+
+def lookup_cache(
+    db: Database, *, path: str, modified_ns: int, hash_version: int
+) -> ImageRecord | None:
+    """Return a record only when path, mtime and hash version match."""
+    with db.read() as connection:
+        row = connection.execute(
+            f"SELECT {COLUMN_LIST} FROM images "
+            "WHERE path = ? AND modified_ns = ? AND hash_version = ?",
+            (path, modified_ns, hash_version),
+        ).fetchone()
+    return ImageRecord(*row) if row is not None else None

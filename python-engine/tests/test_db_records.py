@@ -2,7 +2,14 @@
 import pytest
 
 from database.connection import Database
-from database.records import ImageRecord, add_image, get_image
+from database.records import (
+    ImageRecord,
+    add_image,
+    get_image,
+    lookup_cache,
+    remove_image,
+    update_image,
+)
 
 
 @pytest.fixture
@@ -40,3 +47,29 @@ def test_path_values_are_bound_parameters(cache):
     path = "/a'b; DROP TABLE images;--"
     add_image(cache, sample(path))
     assert get_image(cache, path) is not None
+
+
+def test_update_image_changes_selected_columns(cache):
+    add_image(cache, sample())
+    assert update_image(cache, "/a.jpg", status="failed", file_size=5)
+    stored = get_image(cache, "/a.jpg")
+    assert (stored.status, stored.file_size, stored.hash_version) == ("failed", 5, 1)
+
+
+def test_update_image_rejects_unknown_column(cache):
+    with pytest.raises(ValueError):
+        update_image(cache, "/a.jpg", bogus=1)
+
+
+def test_remove_image(cache):
+    add_image(cache, sample())
+    assert remove_image(cache, "/a.jpg") is True
+    assert remove_image(cache, "/a.jpg") is False
+    assert get_image(cache, "/a.jpg") is None
+
+
+def test_cache_lookup_requires_matching_mtime_and_version(cache):
+    add_image(cache, sample())
+    assert lookup_cache(cache, path="/a.jpg", modified_ns=1000, hash_version=1)
+    assert lookup_cache(cache, path="/a.jpg", modified_ns=1001, hash_version=1) is None
+    assert lookup_cache(cache, path="/a.jpg", modified_ns=1000, hash_version=2) is None
