@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { AppProvider } from "@/state/AppContext";
 import { DashboardPage } from "./Dashboard";
+import { QuarantinePage } from "./Quarantine";
 import { ResultsPage } from "./Results";
 import { ScanPage } from "./Scan";
 import { SettingsPage } from "./Settings";
@@ -52,6 +53,14 @@ describe("workspace pages", () => {
   it("renders the Results page", () => {
     renderPage(<ResultsPage />);
     expect(screen.getByRole("heading", { name: "Results" })).toBeTruthy();
+  });
+
+  it("restores quarantined files", () => {
+    renderPage(<QuarantinePage />);
+    expect(screen.getByRole("heading", { name: "Quarantine" })).toBeTruthy();
+    expect(screen.getByText("IMG_2041 copy.jpg")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    expect(screen.queryByText("IMG_2041 copy.jpg")).toBeNull();
   });
 
   it("renders the Settings page", () => {
