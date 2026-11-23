@@ -62,3 +62,71 @@ export function SwitchField({
   );
 }
 
+export function SliderField({
+  label,
+  value,
+  min = 0,
+  max = 100,
+  step = 5,
+  suffix = "%",
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  suffix?: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between text-sm">
+        <label htmlFor={`slider-${label}`}>{label}</label>
+        <span className="font-mono text-xs text-muted-foreground">
+          {value}
+          {suffix}
+        </span>
+      </div>
+      <input
+        id={`slider-${label}`}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="w-full accent-accent"
+      />
+    </div>
+  );
+}
+
+export function TextField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  readOnly = false,
+}: {
+  label: string;
+  value: string;
+  onChange?: (value: string) => void;
+  placeholder?: string;
+  readOnly?: boolean;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-sm">{label}</span>
+      <input
+        type="text"
+        value={value}
+        placeholder={placeholder}
+        readOnly={readOnly}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
+        className="h-9 w-full rounded-lg border border-border bg-surface-raised px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-accent focus:ring-2 focus:ring-accent/20"
+      />
+    </label>
+  );
+}
+
