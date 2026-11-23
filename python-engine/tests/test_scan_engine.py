@@ -1,8 +1,11 @@
 """Verify concurrent directory scanning."""
+import threading
+
 import pytest
 from PIL import Image
 from database import Database, list_scans
 from scanner.engine import scan_directory
+from scanner.models import ScanProgress
 
 
 def make_images(tmp_path, count=6):
@@ -31,3 +34,22 @@ def test_scan_uses_cache_on_second_run(tmp_path):
 def test_worker_limits_are_validated(tmp_path):
     with Database(tmp_path / "cache.db") as db, pytest.raises(ValueError):
         scan_directory(db, tmp_path, max_workers=0)
+
+
+def test_progress_reports_each_file(tmp_path):
+    make_images(tmp_path, 4)
+    seen = []
+    with Database(tmp_path / "cache.db") as db:
+        scan_directory(db, tmp_path, progress=seen.append)
+    assert len(seen) == 4
+    assert all(isinstance(item, ScanProgress) for item in seen)
+
+
+def test_cancellation_stops_before_processing(tmp_path):
+    make_images(tmp_path, 8)
+    event = threading.Event()
+    event.set()
+    with Database(tmp_path / "cache.db") as db:
+        outcome = scan_directory(db, tmp_path, cancel=event, batch_size=2)
+    assert outcome.cancelled is True
+    assert outcome.images_processed == 0

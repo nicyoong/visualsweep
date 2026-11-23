@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from database import Database, add_images, finish_scan, start_scan
 from .discovery import batched, discover_images
-from .models import ScanOutcome
+from .models import ScanOutcome, ScanProgress
 from .processing import HASH_ALGORITHM_VERSION, process_image
 
 LOGGER = logging.getLogger("visualsweep.scanner.engine")
@@ -22,6 +24,8 @@ def scan_directory(
     max_workers: int = 4,
     batch_size: int = 64,
     hash_version: int = HASH_ALGORITHM_VERSION,
+    cancel: threading.Event | None = None,
+    progress: Callable[[ScanProgress], None] | None = None,
 ) -> ScanOutcome:
     """Scan a directory into the cache using bounded parallelism."""
     if not 1 <= max_workers <= 32:
@@ -31,10 +35,17 @@ def scan_directory(
 
     base = Path(root)
     scan_id = start_scan(db, str(base), time.time_ns())
+    signal = cancel or threading.Event()
     found = processed = cached = failed = 0
+
+    def report(current: str) -> None:
+        if progress is not None:
+            progress(ScanProgress(found, processed, cached, failed, current))
 
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         for batch in batched(discover_images(base, include_subdirectories), batch_size):
+            if signal.is_set():
+                break
             found += len(batch)
             futures = [
                 pool.submit(
@@ -44,7 +55,10 @@ def scan_directory(
                 for path in batch
             ]
             records = []
-            for future in futures:
+            for future, path in zip(futures, batch):
+                if signal.is_set() and not future.done():
+                    future.cancel()
+                    continue
                 result = future.result()
                 if result.outcome == "processed":
                     processed += 1
@@ -54,10 +68,12 @@ def scan_directory(
                     failed += 1
                 if result.record is not None:
                     records.append(result.record)
+                report(str(path))
             add_images(db, records)
 
+    cancelled = signal.is_set()
     finish_scan(db, scan_id, ended_ns=time.time_ns(), images_found=found,
                 images_processed=processed + cached, images_failed=failed)
     LOGGER.info("scan_finished", extra={"scan_id": scan_id, "found": found,
-                                        "outcome": "completed"})
-    return ScanOutcome(scan_id, found, processed, cached, failed, False)
+                                        "outcome": "cancelled" if cancelled else "completed"})
+    return ScanOutcome(scan_id, found, processed, cached, failed, cancelled)
