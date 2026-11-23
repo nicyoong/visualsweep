@@ -68,8 +68,18 @@ def test_remove_image(cache):
     assert get_image(cache, "/a.jpg") is None
 
 
-def test_cache_lookup_requires_matching_mtime_and_version(cache):
+def test_cache_lookup_requires_matching_metadata(cache):
     add_image(cache, sample())
-    assert lookup_cache(cache, path="/a.jpg", modified_ns=1000, hash_version=1)
-    assert lookup_cache(cache, path="/a.jpg", modified_ns=1001, hash_version=1) is None
-    assert lookup_cache(cache, path="/a.jpg", modified_ns=1000, hash_version=2) is None
+    valid = lookup_cache(
+        cache, path="/a.jpg", modified_ns=1000, hash_version=1, file_size=123,
+    )
+    assert valid is not None
+    assert lookup_cache(
+        cache, path="/a.jpg", modified_ns=1000, hash_version=1, file_size=124,
+    ) is None
+    assert lookup_cache(
+        cache, path="/a.jpg", modified_ns=1001, hash_version=1, file_size=123,
+    ) is None
+    assert lookup_cache(
+        cache, path="/a.jpg", modified_ns=1000, hash_version=2, file_size=123,
+    ) is None

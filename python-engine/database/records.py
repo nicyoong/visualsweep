@@ -72,13 +72,22 @@ def remove_image(db: Database, path: str) -> bool:
 
 
 def lookup_cache(
-    db: Database, *, path: str, modified_ns: int, hash_version: int
+    db: Database,
+    *,
+    path: str,
+    modified_ns: int,
+    hash_version: int,
+    file_size: int | None = None,
 ) -> ImageRecord | None:
     """Return a record only when path, mtime and hash version match."""
+    sql = (
+        f"SELECT {COLUMN_LIST} FROM images "
+        "WHERE path = ? AND modified_ns = ? AND hash_version = ?"
+    )
+    params: list[object] = [path, modified_ns, hash_version]
+    if file_size is not None:
+        sql += " AND file_size = ?"
+        params.append(file_size)
     with db.read() as connection:
-        row = connection.execute(
-            f"SELECT {COLUMN_LIST} FROM images "
-            "WHERE path = ? AND modified_ns = ? AND hash_version = ?",
-            (path, modified_ns, hash_version),
-        ).fetchone()
+        row = connection.execute(sql, params).fetchone()
     return ImageRecord(*row) if row is not None else None
