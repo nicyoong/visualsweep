@@ -3,7 +3,7 @@ import database
 
 EXPECTED = (
     "Database", "DatabaseCorruptionError", "ImageRecord", "QuarantineRecord",
-    "ScanRecord", "SCHEMA_VERSION", "add_image", "finish_scan", "get_image",
+    "ScanRecord", "SCHEMA_VERSION", "add_image", "add_images", "finish_scan", "get_image",
     "list_quarantine", "list_scans", "lookup_cache", "mark_restored", "migrate",
     "record_quarantine", "remove_image", "start_scan", "update_image",
 )

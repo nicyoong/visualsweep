@@ -4,6 +4,7 @@ from .quarantine import QuarantineRecord, list_quarantine, mark_restored, record
 from .records import (
     ImageRecord,
     add_image,
+    add_images,
     get_image,
     lookup_cache,
     remove_image,
@@ -20,6 +21,7 @@ __all__ = [
     "ScanRecord",
     "SCHEMA_VERSION",
     "add_image",
+    "add_images",
     "finish_scan",
     "get_image",
     "list_quarantine",
