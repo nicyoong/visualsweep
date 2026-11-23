@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -83,6 +83,13 @@ class Database:
         """Yield the shared connection for read only work."""
         with self._lock:
             yield self._connection
+
+    def execute_many(self, sql: str, rows: Iterable[tuple[object, ...]]) -> int:
+        """Apply one parameterized statement to many rows in a single transaction."""
+        with self.transaction() as connection:
+            before = connection.total_changes
+            connection.executemany(sql, rows)
+            return connection.total_changes - before
 
     def close(self) -> None:
         """Close the shared connection."""
