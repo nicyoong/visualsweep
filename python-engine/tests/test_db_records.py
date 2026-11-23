@@ -5,6 +5,7 @@ from database.connection import Database
 from database.records import (
     ImageRecord,
     add_image,
+    add_images,
     get_image,
     lookup_cache,
     remove_image,
@@ -28,6 +29,16 @@ def test_add_and_get_image(cache):
     record = sample()
     add_image(cache, record)
     assert get_image(cache, "/a.jpg") == record
+
+
+def test_add_images_writes_batch(cache):
+    records = [sample(f"/a{index}.jpg") for index in range(5)]
+    assert add_images(cache, records) == 5
+    assert all(get_image(cache, f"/a{index}.jpg") for index in range(5))
+
+
+def test_add_images_accepts_empty_batch(cache):
+    assert add_images(cache, []) == 0
 
 
 def test_missing_image_returns_none(cache):

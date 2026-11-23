@@ -1,6 +1,7 @@
 """Image record storage and cache lookups."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import astuple, dataclass
 
 from .connection import Database
@@ -39,6 +40,18 @@ def add_image(db: Database, record: ImageRecord) -> None:
             f"ON CONFLICT(path) DO UPDATE SET {UPDATES}",
             astuple(record),
         )
+
+
+def add_images(db: Database, records: Iterable[ImageRecord]) -> int:
+    """Insert or replace many records in a single transaction."""
+    rows = [astuple(record) for record in records]
+    if not rows:
+        return 0
+    sql = (
+        f"INSERT INTO images ({COLUMN_LIST}) VALUES ({PLACEHOLDERS}) "
+        f"ON CONFLICT(path) DO UPDATE SET {UPDATES}"
+    )
+    return db.execute_many(sql, rows)
 
 
 def get_image(db: Database, path: str) -> ImageRecord | None:
