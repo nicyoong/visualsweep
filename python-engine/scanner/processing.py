@@ -14,6 +14,31 @@ from .models import FileResult
 LOGGER = logging.getLogger("visualsweep.scanner.processing")
 HASH_ALGORITHM_VERSION = 1
 
+
+def needs_rescan(
+    path: str | Path,
+    db: Database,
+    *,
+    hash_version: int = HASH_ALGORITHM_VERSION,
+) -> bool:
+    """Report whether a file has no valid cache record for its current state."""
+    target = Path(path)
+    try:
+        stat = target.stat()
+    except OSError:
+        return True
+    return (
+        lookup_cache(
+            db,
+            path=str(target),
+            file_size=stat.st_size,
+            modified_ns=stat.st_mtime_ns,
+            hash_version=hash_version,
+        )
+        is None
+    )
+
+
 def process_image(
     path: str | Path,
     db: Database,
