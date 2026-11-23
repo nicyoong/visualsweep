@@ -40,6 +40,8 @@ export type QuarantineItem = {
   quarantinePath: string;
   sizeBytes: number;
   at: string;
+  groupId?: string;
+  image?: ImageRecord;
 };
 
 export type ScanConfig = {

@@ -119,6 +119,65 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       };
     case "selection/clear":
       return { ...state, selected: [] };
+    case "quarantine/selected": {
+      const selected = new Set(state.selected);
+      const moving: QuarantineItem[] = [];
+      const groups = state.groups.flatMap((group) => {
+        const kept = group.images.filter((image) => {
+          if (!selected.has(image.id)) return true;
+          moving.push({
+            id: `quarantine-${image.id}`,
+            name: image.name,
+            originalPath: image.path,
+            quarantinePath: `${state.settings.quarantinePath}/${image.name}`,
+            sizeBytes: image.sizeBytes,
+            at: action.at,
+            groupId: group.id,
+            image,
+          });
+          return false;
+        });
+        return kept.length > 1 ? [{ ...group, images: kept }] : [];
+      });
+      if (moving.length === 0) return state;
+      return {
+        ...state,
+        groups,
+        quarantine: [...moving, ...state.quarantine],
+        selected: [],
+        activity: withActivity(state, {
+          id: `activity-${action.at}`,
+          label: "Files quarantined",
+          detail: `${moving.length} selected files moved, none deleted`,
+          at: action.at,
+          status: "complete",
+        }),
+      };
+    }
+    case "quarantine/restore": {
+      const item = state.quarantine.find((entry) => entry.id === action.id);
+      if (!item) return state;
+      const restored = item.image;
+      const groups = restored
+        ? state.groups.map((group) =>
+            group.id === item.groupId && !group.images.some((image) => image.id === restored.id)
+              ? { ...group, images: [...group.images, restored] }
+              : group,
+          )
+        : state.groups;
+      return {
+        ...state,
+        groups,
+        quarantine: state.quarantine.filter((entry) => entry.id !== action.id),
+        activity: withActivity(state, {
+          id: `activity-${action.at}`,
+          label: "File restored",
+          detail: `${item.name} returned to its original folder`,
+          at: action.at,
+          status: "complete",
+        }),
+      };
+    }
     default:
       return state;
   }

@@ -53,3 +53,33 @@ describe("scan state transitions", () => {
     expect(state.error).toBe("Folder unavailable");
   });
 });
+
+describe("safe quarantine workflow", () => {
+  it("moves only selected files and never deletes them", () => {
+    let state = appReducer(initialState, { type: "selection/toggle", id: "i1" });
+    state = appReducer(state, { type: "quarantine/selected", at: "2026-11-24T09:10:00Z" });
+    expect(state.selected).toEqual([]);
+    expect(state.quarantine[0].name).toBe("IMG_2041.jpg");
+    expect(state.quarantine[0].originalPath).not.toBe(state.quarantine[0].quarantinePath);
+    expect(state.groups.flatMap((group) => group.images).some((image) => image.id === "i1")).toBe(false);
+  });
+
+  it("drops groups that no longer have a pair", () => {
+    const selected = ["i7", "i8"].reduce(
+      (state, id) => appReducer(state, { type: "selection/toggle", id }),
+      initialState,
+    );
+    const next = appReducer(selected, { type: "quarantine/selected", at: "2026-11-24T09:11:00Z" });
+    expect(next.groups.some((group) => group.id === "group-3")).toBe(false);
+  });
+
+  it("restores a quarantined file to its group", () => {
+    let state = appReducer(initialState, { type: "selection/toggle", id: "i1" });
+    state = appReducer(state, { type: "quarantine/selected", at: "2026-11-24T09:12:00Z" });
+    const id = state.quarantine[0].id;
+    state = appReducer(state, { type: "quarantine/restore", id, at: "2026-11-24T09:13:00Z" });
+    expect(state.quarantine.some((item) => item.id === id)).toBe(false);
+    expect(state.groups[0].images.some((image) => image.id === "i1")).toBe(true);
+    expect(state.activity[0].label).toBe("File restored");
+  });
+});
