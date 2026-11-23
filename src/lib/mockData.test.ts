@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mockGroups } from "./mockData";
+import { defaultSettings, mockActivity, mockGroups, mockQuarantine, mockScanFiles } from "./mockData";
 
 describe("mock duplicate groups", () => {
   it("mixes exact and visually similar groups", () => {
@@ -20,5 +20,24 @@ describe("mock duplicate groups", () => {
       const total = group.images.reduce((sum, item) => sum + item.sizeBytes, 0);
       expect(group.savingsBytes).toBeLessThan(total);
     }
+  });
+});
+
+describe("mock workspace data", () => {
+  it("records recent scan activity with statuses", () => {
+    expect(mockActivity.length).toBeGreaterThan(1);
+    expect(mockActivity.map((item) => item.status)).toContain("cancelled");
+  });
+
+  it("keeps quarantined files away from their original paths", () => {
+    for (const item of mockQuarantine) {
+      expect(item.quarantinePath).not.toBe(item.originalPath);
+    }
+  });
+
+  it("provides sensible defaults and scan filenames", () => {
+    expect(defaultSettings.threshold).toBe(90);
+    expect(defaultSettings.theme).toBe("Dark");
+    expect(mockScanFiles.length).toBeGreaterThan(2);
   });
 });

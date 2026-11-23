@@ -1,4 +1,4 @@
-import type { DuplicateGroup, ImageRecord } from "@/types";
+import type { AppSettings, DuplicateGroup, ImageRecord, QuarantineItem, ScanActivity } from "@/types";
 
 function image(
   id: string,
@@ -46,4 +46,64 @@ export const mockGroups: DuplicateGroup[] = [
       image("i8", "Screen Shot 2026-09-08 copy.png", "C:/Users/Admin/Downloads", 2880, 1800, 720_000, "dusk", "2026-09-08T11:30:00Z"),
     ],
   },
+];
+
+export const mockActivity: ScanActivity[] = [
+  {
+    id: "a1",
+    label: "Library scan complete",
+    detail: "Pictures and Downloads - 8 duplicate groups",
+    at: "2026-11-24T08:42:00Z",
+    status: "complete",
+  },
+  {
+    id: "a2",
+    label: "External drive scan cancelled",
+    detail: "D:/Backup/Photos - stopped by user",
+    at: "2026-11-22T16:10:00Z",
+    status: "cancelled",
+  },
+  {
+    id: "a3",
+    label: "Visual similarity pass",
+    detail: "Pictures/Trips - 3 near matches",
+    at: "2026-11-20T11:25:00Z",
+    status: "warning",
+  },
+];
+
+export const mockQuarantine: QuarantineItem[] = [
+  {
+    id: "q1",
+    name: "IMG_2041 copy.jpg",
+    originalPath: "C:/Users/Admin/Downloads/IMG_2041 copy.jpg",
+    quarantinePath: "C:/Users/Admin/Pictures/VisualSweep Quarantine/IMG_2041 copy.jpg",
+    sizeBytes: 4_230_000,
+    at: "2026-11-24T08:45:00Z",
+  },
+  {
+    id: "q2",
+    name: "coast-evening-small.jpg",
+    originalPath: "C:/Users/Admin/Desktop/coast-evening-small.jpg",
+    quarantinePath: "C:/Users/Admin/Pictures/VisualSweep Quarantine/coast-evening-small.jpg",
+    sizeBytes: 1_020_000,
+    at: "2026-11-20T11:30:00Z",
+  },
+];
+
+export const defaultSettings: AppSettings = {
+  threshold: 90,
+  threads: 4,
+  cacheThumbnails: true,
+  cacheLimitMb: 500,
+  quarantinePath: "C:/Users/Admin/Pictures/VisualSweep Quarantine",
+  theme: "Dark",
+};
+
+export const mockScanFiles = [
+  "IMG_2041.jpg",
+  "coast-evening.jpg",
+  "Screen Shot 2026-09-08.png",
+  "family-reunion-04.heic",
+  "receipt-scan.jpg",
 ];
