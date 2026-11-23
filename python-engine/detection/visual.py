@@ -11,11 +11,17 @@ from .results import DuplicateGroup, build_group, make_member
 
 
 def find_visual_duplicates(
-    records: Iterable[ImageRecord], config: DetectionConfig | None = None
+    records: Iterable[ImageRecord],
+    config: DetectionConfig | None = None,
+    *,
+    skip: frozenset[str] = frozenset(),
 ) -> list[DuplicateGroup]:
     """Group visually similar records without unbounded transitive chaining."""
     config = config or DetectionConfig()
-    ordered = sorted(records, key=lambda record: record.path)
+    ordered = sorted(
+        (record for record in records if record.path not in skip),
+        key=lambda record: record.path,
+    )
     by_path = {record.path: record for record in ordered}
     neighbours: dict[str, list[tuple[str, int, str]]] = defaultdict(list)
     for left, right, distance, band in candidate_pairs(ordered, config):
