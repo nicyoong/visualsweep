@@ -63,8 +63,11 @@ describe("workspace pages", () => {
     expect(screen.queryByText("IMG_2041 copy.jpg")).toBeNull();
   });
 
-  it("renders the Settings page", () => {
+  it("renders and updates settings", () => {
     renderPage(<SettingsPage />);
     expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Maximum processing threads"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Cache thumbnails" }));
+    expect(screen.queryByLabelText("Cache size limit")).toBeNull();
   });
 });
