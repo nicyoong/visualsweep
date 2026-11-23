@@ -50,7 +50,7 @@ export function ResultsPage() {
       ) : (
         <div className="space-y-5">
           {state.groups.map((group) => (
-            <Card key={group.id}>
+            <Card key={group.id} aria-label={`Duplicate group ${group.id}`}>
               <CardHeader className="flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <Badge variant={group.kind === "exact" ? "success" : "accent"}>

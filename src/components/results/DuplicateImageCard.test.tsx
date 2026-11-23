@@ -17,7 +17,8 @@ const image: ImageRecord = {
 describe("DuplicateImageCard", () => {
   it("shows metadata and a keep label", () => {
     render(<DuplicateImageCard image={image} selected={false} keep onToggle={() => undefined} onPreview={() => undefined} />);
-    expect(screen.getByText("4032 x 3024 - 4.2 MB")).toBeTruthy();
+    expect(screen.getByText("4032 x 3024 - 4.0 MB")).toBeTruthy();
+    expect(screen.getByTitle("4032 by 3024 pixels")).toBeTruthy();
     expect(screen.getByText("Keep")).toBeTruthy();
   });
 

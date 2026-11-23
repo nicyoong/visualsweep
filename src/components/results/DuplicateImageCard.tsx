@@ -41,7 +41,7 @@ export function DuplicateImageCard({
       </div>
       <div className="space-y-1 p-3">
         <p className="truncate text-xs font-medium" title={image.name}>{image.name}</p>
-        <p className="text-[11px] text-muted-foreground">{image.width} x {image.height} - {formatBytes(image.sizeBytes)}</p>
+        <p className="truncate text-[11px] text-muted-foreground" title={`${image.width} by ${image.height} pixels`}>{image.width} x {image.height} - {formatBytes(image.sizeBytes)}</p>
         <p className="truncate text-[11px] text-muted-foreground" title={image.path}>{image.path}</p>
       </div>
     </div>
