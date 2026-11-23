@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AppProvider } from "@/state/AppContext";
 import { DashboardPage } from "./Dashboard";
 import { ResultsPage } from "./Results";
@@ -21,6 +21,16 @@ describe("workspace pages", () => {
     renderPage(<DashboardPage />);
     fireEvent.click(screen.getAllByRole("button", { name: "Start Scan" })[0]);
     expect(window.location.hash).toBe("#scan");
+  });
+
+  it("renders and controls a scan", () => {
+    vi.useFakeTimers();
+    renderPage(<ScanPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Start Scan" }));
+    expect(screen.getByText("Scan progress")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Cancelled")).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it("renders the Scan page", () => {
