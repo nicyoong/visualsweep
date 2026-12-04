@@ -26,8 +26,10 @@ export type AppAction =
   | { type: "scan/start"; config: ScanConfig }
   | { type: "scan/tick"; processed: number; discovered: number; current: string }
   | { type: "scan/finish"; at: string }
+  | { type: "scan/complete"; at: string }
   | { type: "scan/cancel"; at: string }
   | { type: "scan/error"; message: string }
+  | { type: "groups/apply"; groups: DuplicateGroup[] }
   | { type: "selection/toggle"; id: string }
   | { type: "selection/clear" }
   | { type: "quarantine/selected"; at: string }
@@ -90,6 +92,20 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         }),
       };
     }
+    case "scan/complete":
+      return {
+        ...state,
+        scan: { ...state.scan, status: "complete", progress: 100, current: "Scan complete" },
+        activity: withActivity(state, {
+          id: `activity-${action.at}`,
+          label: "Scan complete",
+          detail: `${state.scan.folder} - scan finished`,
+          at: action.at,
+          status: "complete",
+        }),
+      };
+    case "groups/apply":
+      return { ...state, groups: action.groups };
     case "scan/cancel":
       return {
         ...state,
