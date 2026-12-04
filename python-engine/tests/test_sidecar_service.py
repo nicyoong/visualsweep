@@ -73,6 +73,19 @@ def test_duplicates_returns_groups(tmp_path):
     assert len(groups[0]["members"]) == 2
 
 
+def test_stats_reports_indexed_images_and_scans(tmp_path):
+    make_images(tmp_path, 4)
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        service.dispatch(Request("s0", "start", {"root": str(tmp_path)}), lambda r: None)
+        service._thread.join()
+        got: list = []
+        service.dispatch(Request("s1", "stats", {}), lambda r: got.append(r.data))
+    assert got[0]["indexedImages"] == 4
+    assert got[0]["scans"]["total"] == 1
+    assert got[0]["activeScan"] is None
+
+
 def test_dispatch_routes_start_and_status(tmp_path):
     make_images(tmp_path, 4)
     with Database(tmp_path / "cache.db") as db:

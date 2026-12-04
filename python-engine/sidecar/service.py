@@ -48,6 +48,7 @@ class EngineService:
             "cancel": self.handle_cancel,
             "status": self.handle_status,
             "duplicates": self.handle_duplicates,
+            "stats": self.handle_stats,
             "errors": self.handle_errors,
         }.get(request.command)
         if handler is None:
@@ -79,6 +80,17 @@ class EngineService:
             groups.extend(find_visual_duplicates(records, config, skip=frozenset(used)))
         serialized = [_serialize_group(group, mode) for group in groups]
         emit(ok(request.id, EVENT_RESULT, {"groups": serialized}))
+
+    def handle_stats(self, request, emit: Emit) -> None:
+        with self._lock:
+            active = self._active.snapshot() if self._active else None
+        records = _load_hashed_records(self._db)
+        scans = _scan_counts(self._db)
+        emit(ok(request.id, EVENT_RESULT, {
+            "activeScan": active,
+            "indexedImages": len(records),
+            "scans": scans,
+        }))
 
     def handle_errors(self, request, emit: Emit) -> None:
         with self._lock:
@@ -151,6 +163,12 @@ def _load_hashed_records(db: Database) -> list[ImageRecord]:
             f"SELECT {', '.join(COLUMNS)} FROM images WHERE status = 'hashed'"
         ).fetchall()
     return [ImageRecord(*row) for row in rows]
+
+
+def _scan_counts(db: Database) -> dict[str, int]:
+    with db.read() as connection:
+        total = connection.execute("SELECT COUNT(*) FROM scan_history").fetchone()[0]
+        return {"total": int(total or 0)}
 
 
 def _threshold_to_distance(threshold: int) -> int:
