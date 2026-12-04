@@ -2,6 +2,7 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::AppHandle;
+use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::engine::validate_root;
 use crate::sidecar;
@@ -80,6 +81,28 @@ pub async fn scan_errors(app: AppHandle) -> Result<Value, String> {
     sidecar::request(&app, "errors", json!({})).await
 }
 
+/// Open the native folder picker and validate the chosen directory.
+#[tauri::command]
+pub fn pick_folder(app: AppHandle) -> Result<Option<String>, String> {
+    let picked = app.dialog().file().set_title("Choose a folder to scan").blocking_pick_folder();
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    let Some(root) = folder_to_path(&path) else {
+        return Ok(None);
+    };
+    validate_root(&root)?;
+    Ok(Some(root))
+}
+
+/// Convert a picked dialog path into an OS string, if it is a filesystem path.
+fn folder_to_path(path: &FilePath) -> Option<String> {
+    match path {
+        FilePath::Path(buf) => Some(buf.to_string_lossy().into_owned()),
+        FilePath::Url(_url) => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,5 +117,12 @@ mod tests {
     fn duplicate_params_shape() {
         let args = DuplicateArgs { mode: "exact".into(), threshold: 85 };
         assert_eq!(duplicate_params(&args), json!({"mode": "exact", "threshold": 85}));
+    }
+
+    #[test]
+    fn folder_to_path_reads_a_filesystem_pick() {
+        use std::path::PathBuf;
+        let path = FilePath::Path(PathBuf::from("C:/Users/Admin/Pictures"));
+        assert_eq!(folder_to_path(&path), Some("C:/Users/Admin/Pictures".to_string()));
     }
 }

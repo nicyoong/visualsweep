@@ -35,7 +35,8 @@ pub fn run() {
             commands::scan_status,
             commands::duplicate_groups,
             commands::scan_stats,
-            commands::scan_errors
+            commands::scan_errors,
+            commands::pick_folder
         ]);
 
     let app = builder
