@@ -17,6 +17,11 @@ def test_cargo_manifest_uses_tauri_v2():
     assert 'crate-type = ["rlib"]' in manifest
 
 
+def test_cargo_manifest_declares_the_shell_plugin():
+    manifest = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+    assert 'tauri-plugin-shell = "2"' in manifest
+
+
 def test_windows_test_harness_declares_common_controls():
     build = (ROOT / "build.rs").read_text(encoding="utf-8")
     assert "MANIFESTDEPENDENCY" in build
