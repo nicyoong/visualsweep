@@ -1,5 +1,7 @@
-import { createContext, useContext, useReducer, useRef, type Dispatch, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useReducer, useRef, type Dispatch, type ReactNode } from "react";
 import { mockScanFiles } from "@/lib/mockData";
+import { routeTerminal, terminalError, toGroups } from "@/services/engine";
+import { engine, type UnlistenFn } from "@/services/tauri";
 import { appReducer, initialState, type AppAction, type AppState } from "@/state/appStore";
 import type { AppSettings, ScanConfig } from "@/types";
 
@@ -9,6 +11,7 @@ type AppContextValue = {
   updateSettings: (patch: Partial<AppSettings>) => void;
   startScan: (config: ScanConfig) => void;
   cancelScan: () => void;
+  pickFolder: () => Promise<string | null>;
   quarantineSelected: () => void;
   restore: (id: string) => void;
 };
@@ -19,20 +22,57 @@ const TOTAL_MOCK_IMAGES = 24;
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
   const timer = useRef<number | null>(null);
+  const lastConfig = useRef<ScanConfig | null>(null);
   const stop = () => {
     if (timer.current !== null) {
       window.clearInterval(timer.current);
       timer.current = null;
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    let unlistens: UnlistenFn[] = [];
+    engine.subscribe({
+      onProgress: (env) => dispatch({ type: "scan/tick", processed: env.payload.processed, discovered: env.payload.found, current: env.payload.current }),
+      onTerminal: async (env) => {
+        const kind = routeTerminal(env.payload);
+        if (kind === "error") {
+          dispatch({ type: "scan/error", message: terminalError(env.payload) });
+          return;
+        }
+        if (kind === "cancel") {
+          dispatch({ type: "scan/cancel", at: new Date().toISOString() });
+          return;
+        }
+        dispatch({ type: "scan/complete", at: new Date().toISOString() });
+        if (lastConfig.current) {
+          const raw = await engine.duplicateGroups(lastConfig.current.mode, lastConfig.current.threshold);
+          dispatch({ type: "groups/apply", groups: toGroups(raw) });
+        }
+      },
+    }).then((fns) => {
+      if (active) unlistens = fns;
+      else fns.forEach((fn) => fn());
+    });
+    return () => {
+      active = false;
+      unlistens.forEach((fn) => fn());
+    };
+  }, []);
+
   const startScan = (config: ScanConfig) => {
     stop();
+    lastConfig.current = config;
     dispatch({ type: "scan/start", config });
+    if (engine.available) {
+      void engine.startScan(config);
+      return;
+    }
     let processed = 0;
     timer.current = window.setInterval(() => {
       processed = Math.min(TOTAL_MOCK_IMAGES, processed + 2);
-      const current = mockScanFiles[processed % mockScanFiles.length];
-      dispatch({ type: "scan/tick", processed, discovered: TOTAL_MOCK_IMAGES, current });
+      dispatch({ type: "scan/tick", processed, discovered: TOTAL_MOCK_IMAGES, current: mockScanFiles[processed % mockScanFiles.length] });
       if (processed === TOTAL_MOCK_IMAGES) {
         stop();
         dispatch({ type: "scan/finish", at: new Date().toISOString() });
@@ -47,8 +87,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     startScan,
     cancelScan: () => {
       stop();
+      if (engine.available) {
+        void engine.cancelScan();
+        return;
+      }
       dispatch({ type: "scan/cancel", at: new Date().toISOString() });
     },
+    pickFolder: () => engine.pickFolder(),
     quarantineSelected: () => dispatch({ type: "quarantine/selected", at: new Date().toISOString() }),
     restore: (id) => dispatch({ type: "quarantine/restore", id, at: new Date().toISOString() }),
   };
