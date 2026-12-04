@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { dirname } from "node:path";
 import { buildSidecar, hostTargetTriple, stagedSidecarPath } from "../scripts/stage-sidecar.mjs";
 
 describe("sidecar staging script", () => {
