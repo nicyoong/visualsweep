@@ -20,7 +20,7 @@ def configure(options: dict) -> dict:
     options["script"] = ENTRY_POINT
     options["paths"] = [str(ENGINE_ROOT)]
     options["hiddenimports"] = list(HIDDEN_IMPORTS)
-    options["onefile"] = False
+    options["onefile"] = True
     options["console"] = True  # keep stdin/stdout open for JSON Lines.
     options["distpath"] = str(ENGINE_ROOT / "dist")
     options["workpath"] = str(ENGINE_ROOT / "build")
@@ -31,8 +31,8 @@ def configure(options: dict) -> dict:
 def build_argv(options: dict) -> list[str]:
     """Translate a configured mapping into PyInstaller command arguments."""
     argv = ["--name", options["name"], "--noconfirm"]
-    if not options["onefile"]:
-        argv.append("--onedir")
+    if options["onefile"]:
+        argv.append("--onefile")
     if options["console"]:
         argv.append("--console")
     for path in options["paths"]:

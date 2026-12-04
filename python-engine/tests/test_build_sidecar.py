@@ -9,7 +9,7 @@ def test_configure_produces_sidecar_settings():
     options = configure({})
     assert options["name"] == "visualsweep-engine"
     assert options["console"] is True
-    assert options["onefile"] is False
+    assert options["onefile"] is True
     assert options["script"] == ENTRY_POINT
     assert Path(ENTRY_POINT).is_file()
     for module in ("scanner", "database", "detection", "sidecar"):
@@ -21,7 +21,7 @@ def test_cli_argv_targets_entry_point_and_modules():
     argv = build_argv(options)
     assert options["script"] in argv
     assert "--console" in argv
-    assert "--onedir" in argv
+    assert "--onefile" in argv
     for module in options["hiddenimports"]:
         assert module in argv
     # argv is flat and string valued so it can be passed to a runner unchanged.
