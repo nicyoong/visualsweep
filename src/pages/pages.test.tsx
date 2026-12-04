@@ -1,28 +1,74 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { AppProvider } from "@/state/AppContext";
 import { DashboardPage } from "./Dashboard";
+import { QuarantinePage } from "./Quarantine";
 import { ResultsPage } from "./Results";
 import { ScanPage } from "./Scan";
 import { SettingsPage } from "./Settings";
 
-describe("placeholder pages", () => {
+const renderPage = (page: ReactNode) => render(<AppProvider>{page}</AppProvider>);
+
+describe("workspace pages", () => {
   it("renders the Dashboard page", () => {
-    render(<DashboardPage />);
+    renderPage(<DashboardPage />);
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeTruthy();
+    expect(screen.getByText("Images indexed")).toBeTruthy();
+  });
+
+  it("starts a scan from the Dashboard", () => {
+    window.location.hash = "";
+    renderPage(<DashboardPage />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Start Scan" })[0]);
+    expect(window.location.hash).toBe("#scan");
+  });
+
+  it("renders and controls a scan", () => {
+    vi.useFakeTimers();
+    renderPage(<ScanPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Start Scan" }));
+    expect(screen.getByText("Scan progress")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Cancelled")).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it("renders the Scan page", () => {
-    render(<ScanPage />);
+    renderPage(<ScanPage />);
     expect(screen.getByRole("heading", { name: "Scan" })).toBeTruthy();
   });
 
+  it("reviews and quarantines selected results", () => {
+    renderPage(<ResultsPage />);
+    expect(screen.getAllByText("Exact duplicate").length).toBeGreaterThan(0);
+    expect(screen.getByText("Visually similar")).toBeTruthy();
+    expect(screen.getByLabelText("Duplicate group group-1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select IMG_2041 (1).jpg" }));
+    const move = screen.getByRole("button", { name: "Move 1 to Quarantine" });
+    expect(move.getAttribute("disabled")).toBeNull();
+    fireEvent.click(move);
+    expect(screen.queryByText("IMG_2041 (1).jpg")).toBeNull();
+  });
+
   it("renders the Results page", () => {
-    render(<ResultsPage />);
+    renderPage(<ResultsPage />);
     expect(screen.getByRole("heading", { name: "Results" })).toBeTruthy();
   });
 
-  it("renders the Settings page", () => {
-    render(<SettingsPage />);
+  it("restores quarantined files", () => {
+    renderPage(<QuarantinePage />);
+    expect(screen.getByRole("heading", { name: "Quarantine" })).toBeTruthy();
+    expect(screen.getByText("IMG_2041 copy.jpg")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    expect(screen.queryByText("IMG_2041 copy.jpg")).toBeNull();
+  });
+
+  it("renders and updates settings", () => {
+    renderPage(<SettingsPage />);
     expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Maximum processing threads"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Cache thumbnails" }));
+    expect(screen.queryByLabelText("Cache size limit")).toBeNull();
   });
 });

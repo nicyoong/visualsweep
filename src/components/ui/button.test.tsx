@@ -12,4 +12,15 @@ describe("Button", () => {
     render(<Button variant="outline">Cancel</Button>);
     expect(screen.getByRole("button").className).toContain("border-border");
   });
+
+  it("applies destructive and large variants", () => {
+    render(
+      <Button variant="destructive" size="lg">
+        Move to quarantine
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Move to quarantine" });
+    expect(button.className).toContain("text-red-200");
+    expect(button.className).toContain("h-10");
+  });
 });

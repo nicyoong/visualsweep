@@ -14,4 +14,9 @@ describe("Sidebar", () => {
     render(<Sidebar active="Scan" />);
     expect(screen.getByRole("link", { name: "Scan" }).getAttribute("aria-current")).toBe("page");
   });
+
+  it("explains that scanning is private", () => {
+    render(<Sidebar />);
+    expect(screen.getByText("Private by design")).toBeTruthy();
+  });
 });

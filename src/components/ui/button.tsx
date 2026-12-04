@@ -9,11 +9,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-accent text-accent-foreground hover:bg-accent/90",
+        secondary: "border border-border bg-surface-raised text-foreground hover:bg-surface",
+        destructive: "border border-danger/40 bg-danger/15 text-red-200 hover:bg-danger/25",
         outline: "border border-border bg-background hover:bg-muted",
         ghost: "hover:bg-muted",
       },
       size: {
         default: "h-9 px-4 py-2",
+        lg: "h-10 px-5 text-sm",
         sm: "h-8 px-3 text-xs",
         icon: "h-9 w-9",
       },
