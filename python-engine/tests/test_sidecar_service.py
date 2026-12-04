@@ -1,7 +1,7 @@
 """Verify the sidecar engine service scan lifecycle core."""
 from PIL import Image
 from database import Database
-from sidecar import EVENT_COMPLETED, EVENT_PROGRESS, EVENT_STARTED
+from sidecar import EVENT_COMPLETED, EVENT_PROGRESS, EVENT_RESULT, EVENT_STARTED, Request
 from sidecar.service import EngineService
 
 
@@ -56,3 +56,40 @@ def test_progress_reports_counters_and_current_file(tmp_path):
     assert progress[-1]["current"] != ""
     assert progress[-1]["processed"] == 4
     assert final[-1] == EVENT_COMPLETED
+
+
+def test_dispatch_routes_start_and_status(tmp_path):
+    make_images(tmp_path, 4)
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        events: list[str] = []
+        service.dispatch(Request("d1", "start", {"root": str(tmp_path)}), lambda r: events.append(r.event))
+        service._thread.join()
+        service.dispatch(Request("d2", "status", {}), lambda r: events.append(f"{r.event}:{r.data['active']}"))
+    assert events[0] == EVENT_STARTED
+    assert any(event == f"{EVENT_RESULT}:None" for event in events)
+
+
+def test_dispatch_reports_unknown_command(tmp_path):
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        got: list = []
+        service.dispatch(Request("u1", "frob", {}), lambda r: got.append(r.status))
+        assert got == ["error"]
+
+
+def test_dispatch_rejects_invalid_root(tmp_path):
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        got: list = []
+        service.dispatch(Request("u2", "start", {"root": str(tmp_path / "nope")}), lambda r: got.append(r.error))
+    assert got == [{"code": "invalid_root", "message": "root is not an existing directory"}]
+
+
+def test_errors_handler_returns_recorded_failures(tmp_path):
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        service._errors.append({"request_id": "x", "code": "c", "message": "m"})
+        got: list = []
+        service.dispatch(Request("e1", "errors", {}), lambda r: got.append(r.data))
+    assert got[0]["errors"] == [{"request_id": "x", "code": "c", "message": "m"}]
