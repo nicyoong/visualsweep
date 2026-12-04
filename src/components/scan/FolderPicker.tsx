@@ -10,7 +10,15 @@ export const mockFolders = [
   "D:/Backup/Photos",
 ];
 
-export function FolderPicker({ value, onChange }: { value: string; onChange: (folder: string) => void }) {
+export function FolderPicker({
+  value,
+  onChange,
+  onBrowse,
+}: {
+  value: string;
+  onChange: (folder: string) => void;
+  onBrowse?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
@@ -22,14 +30,17 @@ export function FolderPicker({ value, onChange }: { value: string; onChange: (fo
           variant="secondary"
           className="mt-6"
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            if (onBrowse) onBrowse();
+            else setOpen(!open);
+          }}
         >
           <FolderOpen className="h-3.5 w-3.5" />
           Browse
           <ChevronDown className="h-3 w-3" />
         </Button>
       </div>
-      {open ? (
+      {open && !onBrowse ? (
         <div role="listbox" aria-label="Recent folders" className="absolute z-10 mt-2 w-full rounded-lg border border-border bg-surface-raised p-1 shadow-xl">
           {mockFolders.map((folder) => (
             <button
