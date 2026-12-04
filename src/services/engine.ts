@@ -12,6 +12,20 @@ export interface TerminalEnvelope {
   payload: Record<string, unknown>;
 }
 
+export type TerminalKind = "complete" | "cancel" | "error";
+
+/** Decide how a terminal scan event should update the UI state. */
+export function routeTerminal(payload: Record<string, unknown>): TerminalKind {
+  if (payload.terminated || payload.error) return "error";
+  if (Boolean(payload.cancelled)) return "cancel";
+  return "complete";
+}
+
+/** Build the human readable error message for a terminal event. */
+export function terminalError(payload: Record<string, unknown>): string {
+  return String(payload.error ?? "The engine process exited unexpectedly");
+}
+
 function nameFromPath(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }

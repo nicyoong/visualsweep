@@ -1,5 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export type { UnlistenFn };
 import type { ScanConfig } from "@/types";
 
 export interface ProgressEnvelope {

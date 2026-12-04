@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toGroups } from "./engine";
+import { routeTerminal, terminalError, toGroups } from "./engine";
 
 const group = {
   id: "g1",
@@ -31,5 +31,19 @@ describe("toGroups", () => {
   it("returns an empty list for malformed payloads", () => {
     expect(toGroups(null)).toEqual([]);
     expect(toGroups({})).toEqual([]);
+  });
+});
+
+describe("terminal routing", () => {
+  it("maps each terminal payload to the right action", () => {
+    expect(routeTerminal({})).toBe("complete");
+    expect(routeTerminal({ cancelled: true })).toBe("cancel");
+    expect(routeTerminal({ terminated: true })).toBe("error");
+    expect(routeTerminal({ error: "boom" })).toBe("error");
+  });
+
+  it("builds a readable error message with a fallback", () => {
+    expect(terminalError({ error: "no db" })).toBe("no db");
+    expect(terminalError({})).toContain("unexpectedly");
   });
 });
