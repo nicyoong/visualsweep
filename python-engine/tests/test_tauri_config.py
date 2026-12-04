@@ -19,3 +19,17 @@ def test_default_capability_is_scoped_to_main_window():
     assert capability["identifier"] == "default"
     assert capability["windows"] == ["main"]
     assert "core:default" in capability["permissions"]
+
+
+def test_frontend_capability_exposes_no_shell_or_filesystem():
+    path = ROOT / "capabilities/default.json"
+    capability = json.loads(path.read_text(encoding="utf-8"))
+    permissions = capability.get("permissions", [])
+    for permission in permissions:
+        assert not permission.startswith("shell:"), f"shell access leaked to the webview: {permission}"
+        assert not permission.startswith("fs:"), f"filesystem access leaked to the webview: {permission}"
+
+
+def test_bundle_embeds_the_python_sidecar():
+    config = json.loads((ROOT / "tauri.conf.json").read_text(encoding="utf-8"))
+    assert "binaries/visualsweep-engine" in config["bundle"]["externalBin"]
