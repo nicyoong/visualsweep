@@ -5,6 +5,9 @@ use serde_json::{json, Value};
 
 use crate::protocol::{events, parse_engine_line};
 
+/// The base name of the packaged sidecar binary (a target triple suffix is added at bundle time).
+pub const SIDECAR_NAME: &str = "visualsweep-engine";
+
 /// How the Rust shell should react to one structured sidecar line.
 pub enum EngineAction {
     /// A live progress tick for a running scan.
