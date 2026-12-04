@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from database import Database
+from database.records import COLUMNS, ImageRecord
+from detection import DetectionConfig, find_exact_duplicates, find_visual_duplicates
 from scanner.engine import scan_directory
 from scanner.models import ScanProgress
 from sidecar import EVENT_CANCELLED, EVENT_COMPLETED, EVENT_PROGRESS, EVENT_RESULT, EVENT_STARTED, fail, ok
@@ -45,6 +47,7 @@ class EngineService:
             "start": self.handle_start,
             "cancel": self.handle_cancel,
             "status": self.handle_status,
+            "duplicates": self.handle_duplicates,
             "errors": self.handle_errors,
         }.get(request.command)
         if handler is None:
@@ -64,6 +67,18 @@ class EngineService:
 
     def handle_status(self, request, emit: Emit) -> None:
         emit(ok(request.id, EVENT_RESULT, {"active": self.scan_state()}))
+
+    def handle_duplicates(self, request, emit: Emit) -> None:
+        records = _load_hashed_records(self._db)
+        mode = request.params.get("mode", "similar")
+        threshold = int(request.params.get("threshold", 90))
+        groups = find_exact_duplicates(records)
+        if mode == "similar":
+            config = DetectionConfig(strong_max=4, review_max=_threshold_to_distance(threshold))
+            used = {member.path for group in groups for member in group.members}
+            groups.extend(find_visual_duplicates(records, config, skip=frozenset(used)))
+        serialized = [_serialize_group(group, mode) for group in groups]
+        emit(ok(request.id, EVENT_RESULT, {"groups": serialized}))
 
     def handle_errors(self, request, emit: Emit) -> None:
         with self._lock:
@@ -128,3 +143,38 @@ def _is_dir(root: str) -> bool:
     from pathlib import Path
 
     return Path(root).is_dir()
+
+
+def _load_hashed_records(db: Database) -> list[ImageRecord]:
+    with db.read() as connection:
+        rows = connection.execute(
+            f"SELECT {', '.join(COLUMNS)} FROM images WHERE status = 'hashed'"
+        ).fetchall()
+    return [ImageRecord(*row) for row in rows]
+
+
+def _threshold_to_distance(threshold: int) -> int:
+    clamped = max(50, min(100, threshold))
+    return round((100 - clamped) / 100 * 64)
+
+
+def _serialize_group(group, mode: str) -> dict[str, Any]:
+    members = [
+        {
+            "path": member.path,
+            "fileSize": member.file_size,
+            "width": member.width,
+            "height": member.height,
+            "distance": member.distance,
+            "band": member.band,
+            "category": member.category,
+        }
+        for member in group.members
+    ]
+    return {
+        "id": group.group_id,
+        "kind": "exact" if group.members[0].category == "exact" else "similar",
+        "keeper": group.suggested_keeper,
+        "savingsBytes": group.potential_recoverable_bytes,
+        "members": members,
+    }

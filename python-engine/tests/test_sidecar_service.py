@@ -58,6 +58,21 @@ def test_progress_reports_counters_and_current_file(tmp_path):
     assert final[-1] == EVENT_COMPLETED
 
 
+def test_duplicates_returns_groups(tmp_path):
+    make_images(tmp_path, 3)
+    (tmp_path / "copy.png").write_bytes((tmp_path / "img0.png").read_bytes())
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        service.dispatch(Request("d0", "start", {"root": str(tmp_path)}), lambda r: None)
+        service._thread.join()
+        got: list = []
+        service.dispatch(Request("d1", "duplicates", {"mode": "exact"}), lambda r: got.append(r.data))
+    groups = got[0]["groups"]
+    assert len(groups) == 1
+    assert groups[0]["kind"] == "exact"
+    assert len(groups[0]["members"]) == 2
+
+
 def test_dispatch_routes_start_and_status(tmp_path):
     make_images(tmp_path, 4)
     with Database(tmp_path / "cache.db") as db:
