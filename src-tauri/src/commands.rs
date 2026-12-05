@@ -1,6 +1,6 @@
 //! Tauri commands the frontend calls to drive the scanning engine.
 use serde_json::{json, Value};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::engine::validate_root;
@@ -9,8 +9,16 @@ use crate::sidecar;
 /// Start a scan in the engine and stream its progress.
 #[tauri::command]
 pub async fn start_scan(app: AppHandle, root: String, include_subdirectories: bool) -> Result<String, String> {
-    validate_root(&root)?;
+    let path = validate_root(&root)?;
+    allow_asset_directory(&app, &path)?;
     sidecar::start_scan(&app, &root, include_subdirectories)
+}
+
+/// Let the webview load photos from the validated scan root through the asset protocol.
+fn allow_asset_directory(app: &AppHandle, path: &std::path::Path) -> Result<(), String> {
+    app.asset_protocol_scope()
+        .allow_directory(path, true)
+        .map_err(|error| format!("asset scope update failed: {error}"))
 }
 
 /// Ask the engine to stop the active scan.
@@ -81,5 +89,15 @@ mod tests {
         let params = json!({"mode": "similar", "threshold": 90});
         assert_eq!(params["mode"], "similar");
         assert_eq!(params["threshold"], 90);
+    }
+
+    #[test]
+    fn asset_protocol_is_enabled_in_config_and_feature() {
+        let config = std::fs::read_to_string("tauri.conf.json").expect("config reads");
+        assert!(config.contains("assetProtocol"), "asset protocol must be configured");
+        assert!(config.contains("\"enable\": true"), "asset protocol must be enabled");
+
+        let manifest = std::fs::read_to_string("Cargo.toml").expect("manifest reads");
+        assert!(manifest.contains("protocol-asset"), "the protocol-asset feature must be on");
     }
 }
