@@ -77,11 +77,18 @@ fn folder_to_path(path: &FilePath) -> Option<String> {
 mod tests {
     use super::*;
     use std::path::PathBuf;
-
     #[test]
     fn folder_to_path_reads_a_filesystem_pick() {
         let path = FilePath::Path(PathBuf::from("C:/Users/Admin/Pictures"));
         assert_eq!(folder_to_path(&path), Some("C:/Users/Admin/Pictures".to_string()));
+    }
+
+    #[test]
+    fn folder_to_path_rejects_a_uri_pick() {
+        // A content:// or file:// pick is not a local directory and must never
+        // reach the engine; only plain filesystem paths are forwarded.
+        let url = url::Url::parse("http://localhost/folder").expect("url parses");
+        assert_eq!(folder_to_path(&FilePath::Url(url)), None);
     }
 
     #[test]
