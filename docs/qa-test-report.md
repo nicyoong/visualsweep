@@ -1,6 +1,6 @@
 # VisualSweep QA test report
 
-Generated: 2026-11-24T06:59:07+08:00
+Generated: 2026-12-06T03:59:18+08:00
 
 All fixtures are generated locally with Pillow. No photographs are downloaded.
 
@@ -8,20 +8,23 @@ All fixtures are generated locally with Pillow. No photographs are downloaded.
 
 | Outcome | Count |
 | --- | ---: |
-| passed | 148 |
+| passed | 187 |
 | failed | 0 |
 | skipped | 0 |
 | xfailed | 0 |
 | xpassed | 0 |
 | error | 0 |
 
-Total collected: 150
+Total collected: 189
 
 ## Scenario coverage
 
 | Scenario | Test | Outcome |
 | --- | --- | --- |
 | cross-cutting | test_agents_documents_architecture_and_rules | passed |
+| cross-cutting | test_configure_produces_sidecar_settings | passed |
+| cross-cutting | test_cli_argv_targets_entry_point_and_modules | passed |
+| cross-cutting | test_build_argv_forwards_dist_work_and_spec_paths | passed |
 | cross-cutting | test_connection_settings | passed |
 | cross-cutting | test_corruption_is_reported | passed |
 | cross-cutting | test_corruption_can_be_reset | passed |
@@ -140,10 +143,19 @@ Total collected: 150
 | 16-concurrent-processing | test_scan_throughput_is_measured | passed |
 | 14-duplicate-grouping-accuracy | test_detection_throughput_is_measured | passed |
 | cross-cutting | test_manifest_declares_required_packages | passed |
+| cross-cutting | test_records_outside_the_last_scan_root_are_excluded | passed |
+| cross-cutting | test_nested_files_follow_the_subfolder_setting | passed |
+| cross-cutting | test_a_scan_root_never_leaks_into_a_siblings_prefix | passed |
+| cross-cutting | test_no_scan_yet_keeps_the_full_library_visible | passed |
+| cross-cutting | test_duplicate_results_are_idempotent_for_repeat_calls | passed |
+| cross-cutting | test_case_differing_root_hides_records_as_a_known_gap | passed |
 | cross-cutting | test_discovers_supported_extensions | passed |
 | cross-cutting | test_subdirectory_toggle | passed |
 | cross-cutting | test_empty_and_non_image_files_are_skipped | passed |
 | cross-cutting | test_missing_root_yields_nothing | passed |
+| cross-cutting | test_folder_named_like_an_image_is_not_yielded | passed |
+| cross-cutting | test_deep_nesting_respects_the_subfolder_flag | passed |
+| cross-cutting | test_extension_embedded_mid_name_is_not_treated_as_an_image | passed |
 | cross-cutting | test_batched_splits_and_flushes | passed |
 | cross-cutting | test_scan_processes_images_and_records_history | passed |
 | cross-cutting | test_scan_uses_cache_on_second_run | passed |
@@ -164,12 +176,39 @@ Total collected: 150
 | cross-cutting | test_changed_file_and_hash_version_reprocess | passed |
 | cross-cutting | test_corrupt_and_missing_files_fail | passed |
 | cross-cutting | test_needs_rescan_tracks_cache_state | passed |
+| cross-cutting | test_warm_hashing_loads_heavy_modules | passed |
+| cross-cutting | test_warm_hashing_runs_a_real_phash_and_is_idempotent | passed |
+| cross-cutting | test_entry_point_dispatches_start_and_status | passed |
+| cross-cutting | test_entry_point_status_reports_no_active_scan | passed |
+| cross-cutting | test_entry_point_ignores_blank_lines | passed |
+| cross-cutting | test_response_must_carry_one_payload | passed |
+| cross-cutting | test_decode_request_reads_fields_and_defaults_params | passed |
+| cross-cutting | test_encode_response_round_trips_success_and_failure | passed |
+| cross-cutting | test_encode_response_is_a_single_line | passed |
+| cross-cutting | test_begin_scan_reports_started_then_completed | passed |
+| cross-cutting | test_cancel_marks_scan_cancelled | passed |
+| cross-cutting | test_scan_state_is_none_when_idle | passed |
+| cross-cutting | test_progress_reports_counters_and_current_file | passed |
+| cross-cutting | test_duplicates_returns_groups | passed |
+| cross-cutting | test_duplicates_scope_out_subfolders_when_scan_excludes_them | passed |
+| cross-cutting | test_stats_reports_indexed_images_and_scans | passed |
+| cross-cutting | test_dispatch_routes_start_and_status | passed |
+| cross-cutting | test_dispatch_reports_unknown_command | passed |
+| cross-cutting | test_dispatch_rejects_invalid_root | passed |
+| cross-cutting | test_errors_handler_returns_recorded_failures | passed |
 | cross-cutting | test_support_directories_exist | passed |
 | cross-cutting | test_placeholder_modules_exist | passed |
+| cross-cutting | test_scratch_fixtures_are_ignored_by_git | passed |
+| cross-cutting | test_index_html_shows_a_boot_splash_before_react | passed |
+| cross-cutting | test_window_background_matches_the_splash | passed |
 | cross-cutting | test_tauri_config_declares_dev_and_build | passed |
 | cross-cutting | test_default_capability_is_scoped_to_main_window | passed |
+| cross-cutting | test_frontend_capability_exposes_no_shell_or_filesystem | passed |
+| cross-cutting | test_bundle_embeds_the_python_sidecar | passed |
 | cross-cutting | test_tauri_crate_files_exist | passed |
 | cross-cutting | test_cargo_manifest_uses_tauri_v2 | passed |
+| cross-cutting | test_cargo_manifest_declares_the_shell_plugin | passed |
+| cross-cutting | test_cargo_manifest_declares_the_dialog_plugin | passed |
 | cross-cutting | test_windows_test_harness_declares_common_controls | passed |
 
 ## Measurements
@@ -184,8 +223,8 @@ Memory figures are Python level tracemalloc peaks; native Pillow buffers are not
 | detection_f1 | 1.0000 | ratio | labeled fixture |
 | detection_peak_memory | 1.9493 | MiB | 5000 records, tracemalloc peak |
 | image_signature_peak_memory | 0.0642 | MiB | 1500x1500 RGB image, tracemalloc peak |
-| scan_throughput | 1,303.5 | images/s | 48 generated images, 4 workers |
-| detection_throughput | 3,867.3 | records/s | 2000 synthetic records |
+| scan_throughput | 1,029.3 | images/s | 48 generated images, 4 workers |
+| detection_throughput | 4,006.2 | records/s | 2000 synthetic records |
 
 ## Known gaps
 
@@ -193,6 +232,7 @@ Memory figures are Python level tracemalloc peaks; native Pillow buffers are not
 | --- | --- |
 | test_mid_range_crop_is_a_known_detection_gap | A 10 percent centered crop is missed by default and crop modes |
 | test_renamed_file_is_processed_at_new_path_and_old_record_is_stale | Renaming leaves the old path cached because there is no cache garbage collection |
+| test_case_differing_root_hides_records_as_a_known_gap | _scope_records prefixes are case sensitive, so on a case insensitive filesystem a root whose case differs from the cached paths hides them; the comparison should follow the filesystem case rules |
 
 ## Failed tests
 
