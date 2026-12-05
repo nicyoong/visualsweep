@@ -70,9 +70,25 @@ pub fn start_scan(app: &AppHandle, root: &str, include_subdirectories: bool, thr
     Ok(id)
 }
 
-/// Clamp a requested thread count to the worker range the engine accepts.
+/// The hard upper bound on parallel workers a scan will ever use.
+pub const MAX_SCAN_THREADS: u32 = 20;
+
+/// Count the logical processors this process may use, with a conservative fallback.
+pub fn cpu_thread_count() -> u32 {
+    std::thread::available_parallelism()
+        .map(|count| count.get())
+        .unwrap_or(4) as u32
+}
+
+/// The cap for this machine: the lesser of its cores and the hard bound, so a
+/// powerful workstation and a small laptop both stay within their means.
+pub fn thread_cap() -> u32 {
+    cpu_thread_count().min(MAX_SCAN_THREADS).max(1)
+}
+
+/// Clamp a requested thread count to what this machine can actually run.
 pub fn worker_threads(threads: u32) -> u32 {
-    threads.clamp(1, 32)
+    threads.clamp(1, thread_cap())
 }
 
 /// Request one shot read data and await the matching result line.
@@ -189,12 +205,17 @@ mod tests {
     }
 
     #[test]
-    fn worker_threads_clamp_to_the_engine_range() {
-        // The engine accepts 1..=32 workers; the UI slider stops at 16, but the
-        // clamp keeps out-of-band callers safe on both ends.
+    fn worker_threads_clamp_to_the_machine_bound() {
+        let cap = thread_cap();
+        assert!((1..=MAX_SCAN_THREADS).contains(&cap));
         assert_eq!(worker_threads(0), 1);
-        assert_eq!(worker_threads(4), 4);
-        assert_eq!(worker_threads(16), 16);
-        assert_eq!(worker_threads(64), 32);
+        assert_eq!(worker_threads(1), 1);
+        assert_eq!(worker_threads(cap), cap);
+        assert_eq!(worker_threads(u32::MAX), cap);
+    }
+
+    #[test]
+    fn cpu_thread_count_is_positive() {
+        assert!(cpu_thread_count() >= 1);
     }
 }
