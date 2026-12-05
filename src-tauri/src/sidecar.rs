@@ -59,15 +59,20 @@ pub fn spawn(app: AppHandle, db_dir: &std::path::PathBuf) -> Result<(), String> 
 }
 
 /// Send a command that streams live progress events. Returns the request id.
-pub fn start_scan(app: &AppHandle, root: &str, include_subdirectories: bool) -> Result<String, String> {
+pub fn start_scan(app: &AppHandle, root: &str, include_subdirectories: bool, threads: u32) -> Result<String, String> {
     let id = next_request_id();
-    let params = json!({"root": root, "include_subdirectories": include_subdirectories});
+    let params = json!({"root": root, "include_subdirectories": include_subdirectories, "max_workers": worker_threads(threads)});
     {
         let state = app.state::<SidecarState>();
         state.streaming.lock().expect("streaming lock").insert(id.clone());
     }
     write_command(app, &id, "start", params)?;
     Ok(id)
+}
+
+/// Clamp a requested thread count to the worker range the engine accepts.
+pub fn worker_threads(threads: u32) -> u32 {
+    threads.clamp(1, 32)
 }
 
 /// Request one shot read data and await the matching result line.
@@ -181,5 +186,15 @@ mod tests {
     #[test]
     fn request_ids_are_unique() {
         assert_ne!(next_request_id(), next_request_id());
+    }
+
+    #[test]
+    fn worker_threads_clamp_to_the_engine_range() {
+        // The engine accepts 1..=32 workers; the UI slider stops at 16, but the
+        // clamp keeps out-of-band callers safe on both ends.
+        assert_eq!(worker_threads(0), 1);
+        assert_eq!(worker_threads(4), 4);
+        assert_eq!(worker_threads(16), 16);
+        assert_eq!(worker_threads(64), 32);
     }
 }

@@ -8,10 +8,10 @@ use crate::sidecar;
 
 /// Start a scan in the engine and stream its progress.
 #[tauri::command]
-pub async fn start_scan(app: AppHandle, root: String, include_subdirectories: bool) -> Result<String, String> {
+pub async fn start_scan(app: AppHandle, root: String, include_subdirectories: bool, threads: u32) -> Result<String, String> {
     let path = validate_root(&root)?;
     allow_asset_directory(&app, &path)?;
-    sidecar::start_scan(&app, &root, include_subdirectories)
+    sidecar::start_scan(&app, &root, include_subdirectories, threads)
 }
 
 /// Let the webview load photos from the validated scan root through the asset protocol.
