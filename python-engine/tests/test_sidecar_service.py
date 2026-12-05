@@ -73,6 +73,33 @@ def test_duplicates_returns_groups(tmp_path):
     assert len(groups[0]["members"]) == 2
 
 
+def test_duplicates_scope_out_subfolders_when_scan_excludes_them(tmp_path):
+    make_images(tmp_path, 3)
+    (tmp_path / "img0_copy.png").write_bytes((tmp_path / "img0.png").read_bytes())
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    (nested / "copy0.png").write_bytes((tmp_path / "img0.png").read_bytes())
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+
+        service.dispatch(Request("s1", "start", {"root": str(tmp_path), "include_subdirectories": True}), lambda r: None)
+        service._thread.join()
+        on: list = []
+        service.dispatch(Request("d1", "duplicates", {"mode": "exact"}), lambda r: on.append(r.data))
+        nested_on = [g for g in on[0]["groups"] if any("nested" in m["path"] for m in g["members"])]
+        assert len(nested_on) == 1
+        assert len(nested_on[0]["members"]) == 3
+
+        service.dispatch(Request("s2", "start", {"root": str(tmp_path), "include_subdirectories": False}), lambda r: None)
+        service._thread.join()
+        off: list = []
+        service.dispatch(Request("d2", "duplicates", {"mode": "exact"}), lambda r: off.append(r.data))
+        nested_off = [g for g in off[0]["groups"] if any("nested" in m["path"] for m in g["members"])]
+        assert nested_off == []
+        assert len(off[0]["groups"]) == 1
+        assert len(off[0]["groups"][0]["members"]) == 2
+
+
 def test_stats_reports_indexed_images_and_scans(tmp_path):
     make_images(tmp_path, 4)
     with Database(tmp_path / "cache.db") as db:

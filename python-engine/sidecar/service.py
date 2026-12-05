@@ -1,6 +1,7 @@
 """Command handlers that drive the scanning engine for the sidecar."""
 from __future__ import annotations
 
+import os
 import threading
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -41,6 +42,8 @@ class EngineService:
         self._active: ActiveScan | None = None
         self._thread: threading.Thread | None = None
         self._errors: list[dict[str, Any]] = []
+        self._last_root: str | None = None
+        self._last_subdirs: bool = True
 
     def dispatch(self, request, emit: Emit) -> None:
         handler = {
@@ -71,6 +74,9 @@ class EngineService:
 
     def handle_duplicates(self, request, emit: Emit) -> None:
         records = _load_hashed_records(self._db)
+        with self._lock:
+            root, subdirs = self._last_root, self._last_subdirs
+        records = _scope_records(records, root, subdirs)
         mode = request.params.get("mode", "similar")
         threshold = int(request.params.get("threshold", 90))
         groups = find_exact_duplicates(records)
@@ -101,6 +107,8 @@ class EngineService:
         with self._lock:
             self._cancel.clear()
             self._active = ActiveScan(root, "running")
+            self._last_root = root
+            self._last_subdirs = include_subdirectories
             self._thread = threading.Thread(
                 target=self._run, args=(root, include_subdirectories, request_id, emit), daemon=True,
             )
@@ -163,6 +171,23 @@ def _load_hashed_records(db: Database) -> list[ImageRecord]:
             f"SELECT {', '.join(COLUMNS)} FROM images WHERE status = 'hashed'"
         ).fetchall()
     return [ImageRecord(*row) for row in rows]
+
+
+def _scope_records(records: list[ImageRecord], root: str | None, include_subdirs: bool) -> list[ImageRecord]:
+    """Narrow cached records to the files the most recent scan covered."""
+    if root is None:
+        return records
+    base = os.path.normpath(root)
+    prefix = base + os.sep
+    scoped: list[ImageRecord] = []
+    for record in records:
+        path = os.path.normpath(record.path)
+        if not path.startswith(prefix):
+            continue
+        if not include_subdirs and os.path.dirname(path) != base:
+            continue
+        scoped.append(record)
+    return scoped
 
 
 def _scan_counts(db: Database) -> dict[str, int]:
