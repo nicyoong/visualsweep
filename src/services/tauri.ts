@@ -36,7 +36,7 @@ export const engine = {
 
   async startScan(config: ScanConfig): Promise<void> {
     if (!this.available) return;
-    await invoke("start_scan", { root: config.folder, includeSubdirectories: config.includeSubfolders });
+    await invoke("start_scan", { root: config.folder, includeSubdirectories: config.includeSubfolders, threads: config.threads });
   },
 
   async cancelScan(): Promise<void> {

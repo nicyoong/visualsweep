@@ -16,7 +16,7 @@ vi.mock("@/services/tauri", () => ({
 }));
 
 const wrapper = ({ children }: { children: ReactNode }) => <AppProvider>{children}</AppProvider>;
-const config = { folder: "C:/Pics", includeSubfolders: true, mode: "similar", threshold: 90 } as const;
+const config = { folder: "C:/Pics", includeSubfolders: true, threads: 4, mode: "similar", threshold: 90 } as const;
 
 describe("AppProvider wired to the engine", () => {
   it("forwards a started scan to the engine instead of the mock timer", () => {
