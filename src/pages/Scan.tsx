@@ -15,12 +15,17 @@ const modes = [
 ] as const;
 
 export function ScanPage() {
-  const { state, startScan, cancelScan } = useApp();
+  const { state, startScan, cancelScan, pickFolder } = useApp();
   const [folder, setFolder] = useState("C:/Users/Admin/Pictures");
   const [includeSubfolders, setIncludeSubfolders] = useState(true);
   const [mode, setMode] = useState<DuplicateKind>("similar");
   const [threshold, setThreshold] = useState(state.settings.threshold);
   const running = state.scan.status === "running";
+
+  const browse = async () => {
+    const picked = await pickFolder();
+    if (picked) setFolder(picked);
+  };
 
   return (
     <section>
@@ -44,7 +49,7 @@ export function ScanPage() {
             <CardDescription>Nothing is deleted. Results are grouped for review.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <FolderPicker value={folder} onChange={setFolder} />
+            <FolderPicker value={folder} onChange={setFolder} onBrowse={() => { void browse(); }} />
             <CheckboxField label="Include subfolders" checked={includeSubfolders} onChange={setIncludeSubfolders} />
             <div>
               <p className="mb-2 text-sm">Detection mode</p>

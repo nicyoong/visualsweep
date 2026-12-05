@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:sidecar": "py -3.12 python-engine/build_sidecar.py",
+    "stage:sidecar": "node scripts/stage-sidecar.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.5.0",

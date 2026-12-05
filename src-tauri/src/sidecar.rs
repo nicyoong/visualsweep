@@ -1,0 +1,173 @@
+//! Launches the packaged Python sidecar and streams its structured output to the frontend.
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri::async_runtime::Sender;
+use tauri_plugin_shell::process::{CommandChild, CommandEvent};
+use tauri_plugin_shell::ShellExt;
+
+use crate::engine::{SIDECAR_NAME, classify_line, spawn_sidecar_args, EngineAction};
+
+type Pending = HashMap<String, Sender<Result<Value, String>>>;
+
+/// Managed state for the Python sidecar process.
+#[derive(Default)]
+pub struct SidecarState {
+    pub child: Mutex<Option<CommandChild>>,
+    pub pending: Mutex<Pending>,
+    pub streaming: Mutex<HashSet<String>>,
+}
+
+static REQUEST_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+/// The next unique request identifier.
+pub fn next_request_id() -> String {
+    format!("req-{}", REQUEST_COUNTER.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Encode one command as the JSON line written to the sidecar's stdin.
+pub fn command_json(id: &str, command: &str, params: Value) -> String {
+    serde_json::to_string(&json!({"id": id, "command": command, "params": params})).expect("command serializes")
+}
+
+/// Write one command to the sidecar's standard input.
+fn write_command(app: &AppHandle, id: &str, command: &str, params: Value) -> Result<(), String> {
+    let line = format!("{}\n", command_json(id, command, params));
+    let state = app.state::<SidecarState>();
+    let mut slot = state.child.lock().expect("child lock");
+    match slot.as_mut() {
+        Some(child) => child.write(line.as_bytes()).map_err(|error| format!("stdin write failed: {error}")),
+        None => Err("sidecar is not running".to_string()),
+    }
+}
+
+/// Launch the sidecar and start reading its stdout on the async runtime.
+pub fn spawn(app: AppHandle, db_dir: &std::path::PathBuf) -> Result<(), String> {
+    let command = app.shell().sidecar(SIDECAR_NAME).map_err(|error| format!("sidecar not configured: {error}"))?;
+    let command = command.set_process_group(true).kill_on_drop(true).args(spawn_sidecar_args(&db_dir.join("cache.db")));
+    let (receiver, child) = command.spawn().map_err(|error| format!("spawn failed: {error}"))?;
+    {
+        let state = app.state::<SidecarState>();
+        let mut slot = state.child.lock().expect("child lock");
+        *slot = Some(child);
+    }
+    tauri::async_runtime::spawn(pump(app, receiver));
+    Ok(())
+}
+
+/// Send a command that streams live progress events. Returns the request id.
+pub fn start_scan(app: &AppHandle, root: &str, include_subdirectories: bool) -> Result<String, String> {
+    let id = next_request_id();
+    let params = json!({"root": root, "include_subdirectories": include_subdirectories});
+    {
+        let state = app.state::<SidecarState>();
+        state.streaming.lock().expect("streaming lock").insert(id.clone());
+    }
+    write_command(app, &id, "start", params)?;
+    Ok(id)
+}
+
+/// Request one shot read data and await the matching result line.
+pub async fn request(app: &AppHandle, command: &str, params: Value) -> Result<Value, String> {
+    let id = next_request_id();
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    app.state::<SidecarState>().pending.lock().expect("pending lock").insert(id.clone(), tx);
+    write_command(app, &id, command, params)?;
+    match rx.recv().await {
+        Some(result) => result,
+        None => Err("sidecar closed the response channel".to_string()),
+    }
+}
+
+/// Terminate the sidecar and its process group when the application exits.
+pub fn shutdown(app: &AppHandle) {
+    let handle = {
+        let state = app.state::<SidecarState>();
+        let mut slot = state.child.lock().expect("child lock");
+        slot.take()
+    };
+    if let Some(handle) = handle {
+        handle.kill().ok();
+    }
+}
+
+/// Read structured stdout lines and route them to the frontend or a waiting request.
+async fn pump(app: AppHandle, mut receiver: tauri::async_runtime::Receiver<CommandEvent>) {
+    while let Some(event) = receiver.recv().await {
+        match event {
+            CommandEvent::Stdout(bytes) => {
+                for raw in String::from_utf8_lossy(&bytes).lines() {
+                    route(&app, raw);
+                }
+            }
+            CommandEvent::Terminated(payload) => {
+                fail_pending(&app, "engine process exited unexpectedly");
+                app.emit("scan:terminal", &json!({"request_id": "sidecar", "payload": {"terminated": true, "code": payload.code, "signal": payload.signal}})).ok();
+            }
+            CommandEvent::Error(message) => {
+                fail_pending(&app, &message);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Route one structured line to the frontend or the coroutine awaiting it.
+fn route(app: &AppHandle, line: &str) {
+    let Some(action) = classify_line(line) else {
+        return;
+    };
+    match action {
+        EngineAction::Progress { request_id, payload } => {
+            app.emit("scan:progress", &json!({"request_id": request_id, "payload": progress_fields(&payload)})).ok();
+        }
+        EngineAction::Terminal { request_id, payload } => {
+            let state = app.state::<SidecarState>();
+            state.streaming.lock().expect("streaming lock").remove(&request_id);
+            app.emit("scan:terminal", &json!({"request_id": request_id, "payload": payload})).ok();
+        }
+        EngineAction::Result { request_id, payload } => {
+            let state = app.state::<SidecarState>();
+            let sender = state.pending.lock().expect("pending lock").remove(&request_id);
+            if let Some(sender) = sender {
+                sender.try_send(Ok(payload)).ok();
+            }
+        }
+    }
+}
+
+/// Resolve every in flight request when the process dies.
+fn fail_pending(app: &AppHandle, reason: &str) {
+    let state = app.state::<SidecarState>();
+    for (_, sender) in std::mem::take(&mut *state.pending.lock().expect("pending lock")).drain() {
+        sender.try_send(Err(reason.to_string())).ok();
+    }
+}
+
+/// Narrow a progress payload to the fields the interface renders.
+fn progress_fields(data: &Value) -> Value {
+    json!({
+        "found": data.get("found"), "processed": data.get("processed"), "cached": data.get("cached"),
+        "failed": data.get("failed"), "current": data.get("current"),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_fields_drop_unknown_keys() {
+        let payload = progress_fields(&json!({"found": 3, "extra": "drop"}));
+        assert_eq!(payload["found"], 3);
+        assert!(payload.get("extra").is_none());
+    }
+
+    #[test]
+    fn request_ids_are_unique() {
+        assert_ne!(next_request_id(), next_request_id());
+    }
+}

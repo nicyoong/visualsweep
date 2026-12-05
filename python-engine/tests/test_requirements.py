@@ -2,7 +2,7 @@
 from pathlib import Path
 
 MANIFEST = Path(__file__).resolve().parents[1] / "requirements.txt"
-REQUIRED = ("Pillow", "ImageHash", "pyinstaller", "pytest")
+REQUIRED = ("Pillow", "ImageHash", "numpy", "scipy", "pyinstaller", "pytest")
 
 
 def test_manifest_declares_required_packages():

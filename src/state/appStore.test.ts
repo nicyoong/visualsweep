@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appReducer, initialState } from "./appStore";
+import type { DuplicateGroup } from "@/types";
 
 describe("app store settings and selection", () => {
   it("updates settings without losing other values", () => {
@@ -51,6 +52,16 @@ describe("scan state transitions", () => {
     expect(state.scan.status).toBe("cancelled");
     state = appReducer(state, { type: "scan/error", message: "Folder unavailable" });
     expect(state.error).toBe("Folder unavailable");
+  });
+
+  it("marks a scan complete and applies real groups", () => {
+    let state = appReducer(initialState, { type: "scan/start", config });
+    state = appReducer(state, { type: "scan/complete", at: "2026-11-24T09:02:00Z" });
+    expect(state.scan.status).toBe("complete");
+    const group: DuplicateGroup = { id: "g9", kind: "similar", score: 0.9, savingsBytes: 5, images: [] };
+    state = appReducer(state, { type: "groups/apply", groups: [group] });
+    expect(state.groups).toEqual([group]);
+    expect(state.activity[0].label).toBe("Scan complete");
   });
 });
 

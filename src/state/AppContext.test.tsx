@@ -32,4 +32,9 @@ describe("AppProvider", () => {
     act(() => result.current.updateSettings({ threads: 6 }));
     expect(result.current.state.settings.threads).toBe(6);
   });
+
+  it("resolves the folder picker to null outside the desktop app", async () => {
+    const { result } = renderHook(() => useApp(), { wrapper });
+    await expect(result.current.pickFolder()).resolves.toBeNull();
+  });
 });

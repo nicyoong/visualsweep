@@ -17,4 +17,12 @@ describe("FolderPicker", () => {
     fireEvent.click(screen.getByRole("option", { name: "C:/Users/Admin/Desktop" }));
     expect(screen.queryByRole("listbox")).toBeNull();
   });
+
+  it("delegates to the native picker when onBrowse is provided", () => {
+    const onBrowse = vi.fn();
+    render(<FolderPicker value="" onChange={() => undefined} onBrowse={onBrowse} />);
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }));
+    expect(onBrowse).toHaveBeenCalled();
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
 });
