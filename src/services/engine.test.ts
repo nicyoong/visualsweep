@@ -44,6 +44,22 @@ describe("toGroups", () => {
     expect(progressHandled({ processed: 3, cached: 1, failed: 2 })).toBe(6);
     expect(progressHandled({ processed: 0, cached: 0, failed: 0 })).toBe(0);
   });
+
+  it("maps a group missing its optional keys to safe defaults", () => {
+    const [mapped] = toGroups([{ kind: "exact" }]);
+    expect(mapped).toMatchObject({ id: "", kind: "exact", score: 1, savingsBytes: 0, images: [] });
+  });
+
+  it("drops non string members into an empty group instead of throwing", () => {
+    const [mapped] = toGroups([{ id: "g3", kind: "exact", savingsBytes: 5, members: [null, undefined, 42] }]);
+    expect(mapped.images).toHaveLength(3);
+    expect(mapped.images[0]).toMatchObject({ id: "", name: "", path: "" });
+  });
+
+  it("rejects an envelope whose groups key is not a list", () => {
+    expect(toGroups({ groups: "nope" })).toEqual([]);
+    expect(toGroups({ groups: 7 })).toEqual([]);
+  });
 });
 
 describe("terminal routing", () => {
@@ -52,6 +68,18 @@ describe("terminal routing", () => {
     expect(routeTerminal({ cancelled: true })).toBe("cancel");
     expect(routeTerminal({ terminated: true })).toBe("error");
     expect(routeTerminal({ error: "boom" })).toBe("error");
+  });
+
+  it("keeps a falsy cancel flag on the complete path", () => {
+    // A successful scan reports cancelled as false and must not be treated as a cancel.
+    expect(routeTerminal({ cancelled: false })).toBe("complete");
+    expect(routeTerminal({})).toBe("complete");
+  });
+
+  it("lets a terminated process beat a concurrent cancel flag", () => {
+    // If the engine dies while a cancel is in flight the error surface wins, so
+    // the UI shows a failure rather than a clean cancel.
+    expect(routeTerminal({ terminated: true, cancelled: true })).toBe("error");
   });
 
   it("builds a readable error message with a fallback", () => {
