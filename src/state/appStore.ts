@@ -45,6 +45,17 @@ export const initialState: AppState = {
   error: null,
 };
 
+// The clean starting state for the live desktop app, with no fixture data.
+export const emptyState: AppState = {
+  settings: defaultSettings,
+  groups: [],
+  activity: [],
+  quarantine: [],
+  scan: { status: "idle", folder: "", mode: "similar", processed: 0, discovered: 0, current: "", progress: 0 },
+  selected: [],
+  error: null,
+};
+
 export function withActivity(state: AppState, activity: ScanActivity): ScanActivity[] {
   return [activity, ...state.activity];
 }

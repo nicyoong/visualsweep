@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useReducer, useRef, type Dispatch
 import { mockScanFiles } from "@/lib/mockData";
 import { progressHandled, routeTerminal, terminalError, toGroups } from "@/services/engine";
 import { engine, type UnlistenFn } from "@/services/tauri";
-import { appReducer, initialState, type AppAction, type AppState } from "@/state/appStore";
+import { appReducer, emptyState, initialState, type AppAction, type AppState } from "@/state/appStore";
 import type { AppSettings, ScanConfig } from "@/types";
 
 type AppContextValue = {
@@ -20,7 +20,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 const TOTAL_MOCK_IMAGES = 24;
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(appReducer, initialState);
+  const [state, dispatch] = useReducer(appReducer, engine.available ? emptyState : initialState);
   const timer = useRef<number | null>(null);
   const lastConfig = useRef<ScanConfig | null>(null);
   const stop = () => {

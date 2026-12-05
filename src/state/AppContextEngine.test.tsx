@@ -38,4 +38,11 @@ describe("AppProvider wired to the engine", () => {
     await expect(result.current.pickFolder()).resolves.toBe("C:/Pics");
     expect(vi.mocked(engine.pickFolder)).toHaveBeenCalled();
   });
+
+  it("starts the desktop app with no fixture groups so zero results show no tiles", () => {
+    const { result } = renderHook(() => useApp(), { wrapper });
+    expect(result.current.state.groups).toEqual([]);
+    expect(result.current.state.quarantine).toEqual([]);
+    expect(result.current.state.activity).toEqual([]);
+  });
 });
