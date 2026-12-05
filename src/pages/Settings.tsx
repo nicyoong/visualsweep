@@ -1,10 +1,13 @@
+import { useEffect, useState } from "react";
 import { Database, Palette, ScanSearch, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SliderField, SwitchField, TextField } from "@/components/ui/controls";
 import { PageHeader, SegmentedControl } from "@/components/ui/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/surface";
 import { defaultSettings } from "@/lib/mockData";
+import { machineThreadCap } from "@/lib/threads";
 import { themePreferences, type ThemePreference } from "@/lib/theme";
+import { engine } from "@/services/tauri";
 import { useApp } from "@/state/AppContext";
 
 const themes = themePreferences.map((value) => ({ value, label: value })) as readonly { value: ThemePreference; label: string }[];
@@ -12,6 +15,17 @@ const themes = themePreferences.map((value) => ({ value, label: value })) as rea
 export function SettingsPage() {
   const { state, updateSettings } = useApp();
   const settings = state.settings;
+  const [threadCap, setThreadCap] = useState(() => machineThreadCap(navigator.hardwareConcurrency));
+
+  useEffect(() => {
+    // The estimate above keeps the slider usable in the browser demo; inside the
+    // desktop app the engine reports the cap it actually enforces.
+    let active = true;
+    void engine.cpuThreads().then((cap) => {
+      if (active && cap) setThreadCap(cap);
+    });
+    return () => { active = false; };
+  }, []);
 
   return (
     <section>
@@ -29,7 +43,8 @@ export function SettingsPage() {
           <CardContent className="space-y-6">
             <SliderField label="Similarity threshold" value={settings.threshold} min={50} max={100} step={5} onChange={(threshold) => updateSettings({ threshold })} />
             <p className="text-[11px] text-muted-foreground">Scores are rounded to the nearest 5 percent.</p>
-            <SliderField label="Maximum processing threads" value={settings.threads} min={1} max={16} step={1} suffix=" threads" onChange={(threads) => updateSettings({ threads })} />
+            <SliderField label="Maximum processing threads" value={Math.min(settings.threads, threadCap)} min={1} max={threadCap} step={1} suffix=" threads" onChange={(threads) => updateSettings({ threads })} />
+            <p className="text-[11px] text-muted-foreground">Scans use at most {threadCap} threads on this computer.</p>
           </CardContent>
         </Card>
         <Card>

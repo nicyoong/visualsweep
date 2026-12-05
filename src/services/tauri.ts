@@ -44,6 +44,12 @@ export const engine = {
     await invoke("cancel_scan");
   },
 
+  /** Report the thread cap the engine enforces on this machine. */
+  async cpuThreads(): Promise<number | null> {
+    if (!this.available) return null;
+    return await invoke<number>("cpu_threads");
+  },
+
   async duplicateGroups(mode: string, threshold: number): Promise<unknown> {
     if (!this.available) return [];
     return await invoke("duplicate_groups", { mode, threshold });
