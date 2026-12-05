@@ -27,3 +27,14 @@ def test_cli_argv_targets_entry_point_and_modules():
     # argv is flat and string valued so it can be passed to a runner unchanged.
     assert all(isinstance(item, str) for item in argv)
     assert json.dumps(argv)
+
+
+def test_build_argv_forwards_dist_work_and_spec_paths():
+    options = configure({})
+    argv = build_argv(options)
+    for option, flag in (("distpath", "--distpath"), ("workpath", "--workpath"), ("specpath", "--specpath")):
+        index = argv.index(flag)
+        assert argv[index + 1] == options[option]
+    # The dist output stays inside the engine folder so the staging script finds it.
+    dist_parts = tuple(Path(options["distpath"]).parts)
+    assert dist_parts[-2:] == ("python-engine", "dist")

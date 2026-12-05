@@ -39,6 +39,9 @@ def build_argv(options: dict) -> list[str]:
         argv.extend(["--paths", path])
     for module in options["hiddenimports"]:
         argv.extend(["--hidden-import", module])
+    argv.extend(["--distpath", options["distpath"]])
+    argv.extend(["--workpath", options["workpath"]])
+    argv.extend(["--specpath", options["specpath"]])
     argv.append(options["script"])
     return argv
 
