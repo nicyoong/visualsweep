@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from database import Database
+from scanner.warmup import warm_hashing
 from sidecar import decode_request, encode_response
 from sidecar.service import EngineService
 
@@ -41,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="VisualSweep sidecar")
     parser.add_argument("--db", default="cache.db", help="path to the SQLite cache")
     args = parser.parse_args(argv)
+    warm_hashing()  # load numpy/scipy once so scan workers never pay it
     service = EngineService(Database(Path(args.db)))
     run_lines(service, iter(sys.stdin), make_emitter(sys.stdout))
     wait_idle(service)

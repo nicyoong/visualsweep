@@ -12,7 +12,7 @@ def test_configure_produces_sidecar_settings():
     assert options["onefile"] is True
     assert options["script"] == ENTRY_POINT
     assert Path(ENTRY_POINT).is_file()
-    for module in ("scanner", "database", "detection", "sidecar"):
+    for module in ("scanner", "database", "detection", "sidecar", "scipy", "numpy"):
         assert module in options["hiddenimports"]
 
 
