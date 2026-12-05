@@ -26,6 +26,11 @@ export function terminalError(payload: Record<string, unknown>): string {
   return String(payload.error ?? "The engine process exited unexpectedly");
 }
 
+/** Count of images the engine has finished with, including cache hits and failures. */
+export function progressHandled(payload: { processed: number; cached: number; failed: number }): number {
+  return payload.processed + payload.cached + payload.failed;
+}
+
 function nameFromPath(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }

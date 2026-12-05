@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeTerminal, terminalError, toGroups } from "./engine";
+import { progressHandled, routeTerminal, terminalError, toGroups } from "./engine";
 
 const group = {
   id: "g1",
@@ -37,6 +37,12 @@ describe("toGroups", () => {
   it("returns an empty list for malformed payloads", () => {
     expect(toGroups(null)).toEqual([]);
     expect(toGroups({})).toEqual([]);
+  });
+
+  it("counts processed, cached and failed as handled images", () => {
+    expect(progressHandled({ processed: 0, cached: 249, failed: 0 })).toBe(249);
+    expect(progressHandled({ processed: 3, cached: 1, failed: 2 })).toBe(6);
+    expect(progressHandled({ processed: 0, cached: 0, failed: 0 })).toBe(0);
   });
 });
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, useRef, type Dispatch, type ReactNode } from "react";
 import { mockScanFiles } from "@/lib/mockData";
-import { routeTerminal, terminalError, toGroups } from "@/services/engine";
+import { progressHandled, routeTerminal, terminalError, toGroups } from "@/services/engine";
 import { engine, type UnlistenFn } from "@/services/tauri";
 import { appReducer, initialState, type AppAction, type AppState } from "@/state/appStore";
 import type { AppSettings, ScanConfig } from "@/types";
@@ -34,7 +34,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let active = true;
     let unlistens: UnlistenFn[] = [];
     engine.subscribe({
-      onProgress: (env) => dispatch({ type: "scan/tick", processed: env.payload.processed, discovered: env.payload.found, current: env.payload.current }),
+      onProgress: (env) => dispatch({ type: "scan/tick", processed: progressHandled(env.payload), discovered: env.payload.found, current: env.payload.current }),
       onTerminal: async (env) => {
         const kind = routeTerminal(env.payload);
         if (kind === "error") {
