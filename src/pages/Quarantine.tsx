@@ -1,10 +1,10 @@
 import { Archive, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { ImageThumbnail } from "@/components/image/ImageThumbnail";
 import { EmptyState } from "@/components/ui/states";
 import { Badge, Card } from "@/components/ui/surface";
 import { formatBytes, formatDate } from "@/lib/format";
-import { thumbnailUrl } from "@/lib/thumbnails";
 import { useApp } from "@/state/AppContext";
 
 export function QuarantinePage() {
@@ -43,9 +43,10 @@ export function QuarantinePage() {
         <div className="space-y-3">
           {state.quarantine.map((item) => (
             <Card key={item.id} className="flex items-center gap-4 p-4">
-              <img
-                src={thumbnailUrl(item.name.endsWith(".png") ? "dusk" : "ocean")}
-                alt=""
+              <ImageThumbnail
+                path={item.image?.path ?? item.quarantinePath}
+                name={item.name}
+                tone={item.image?.tone ?? "ocean"}
                 className="h-14 w-14 shrink-0 rounded-lg object-cover"
               />
               <div className="min-w-0 flex-1">

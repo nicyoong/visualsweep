@@ -3,7 +3,7 @@ import { RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/surface";
 import { formatBytes } from "@/lib/format";
-import { thumbnailUrl } from "@/lib/thumbnails";
+import { ImageThumbnail } from "@/components/image/ImageThumbnail";
 import type { ImageRecord } from "@/types";
 
 export function ImagePreview({ image, onClose }: { image: ImageRecord | null; onClose: () => void }) {
@@ -27,10 +27,11 @@ export function ImagePreview({ image, onClose }: { image: ImageRecord | null; on
           <Button variant="ghost" size="icon" aria-label="Close preview" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
         <div className="flex h-[420px] items-center justify-center overflow-hidden bg-background/60 p-6">
-          <img
-            src={thumbnailUrl(image.tone)}
-            alt={image.name}
-            data-zoom={zoom}
+          <ImageThumbnail
+            path={image.path}
+            name={image.name}
+            tone={image.tone}
+            dataZoom={zoom}
             style={{ transform: `scale(${zoom})` }}
             className="max-h-full max-w-full rounded-lg object-contain shadow-xl transition-transform duration-200"
           />
