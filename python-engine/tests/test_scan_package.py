@@ -5,7 +5,7 @@ EXPECTED = (
     "FileResult", "HASH_ALGORITHM_VERSION", "SUPPORTED_EXTENSIONS",
     "ScanOutcome", "ScanProgress", "configure_logging", "discover_images",
     "image_signature", "needs_rescan", "process_image", "scan_directory",
-    "sha256_file",
+    "sha256_file", "warm_hashing",
 )
 
 
