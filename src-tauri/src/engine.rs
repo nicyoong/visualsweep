@@ -36,7 +36,7 @@ pub fn classify_line(line: &str) -> Option<EngineAction> {
 
 /// The command line arguments used to launch the packaged sidecar binary.
 pub fn spawn_sidecar_args(db_path: &Path) -> Vec<String> {
-    vec![db_path.to_string_lossy().into_owned()]
+    vec!["--db".to_string(), db_path.to_string_lossy().into_owned()]
 }
 
 /// Reject paths that are not existing directories before they reach the engine.
@@ -76,7 +76,7 @@ mod tests {
     #[test]
     fn spawn_args_carry_the_database_path() {
         let args = spawn_sidecar_args(PathBuf::from("/tmp/cache.db").as_path());
-        assert_eq!(args, vec!["/tmp/cache.db".to_string()]);
+        assert_eq!(args, vec!["--db".to_string(), "/tmp/cache.db".to_string()]);
     }
 
     #[test]
