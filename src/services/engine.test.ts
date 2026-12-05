@@ -28,6 +28,12 @@ describe("toGroups", () => {
     expect(mapped.images).toEqual([]);
   });
 
+  it("unwraps the { groups: [...] } envelope the engine returns", () => {
+    const [mapped] = toGroups({ groups: [group] });
+    expect(mapped.id).toBe("g1");
+    expect(mapped.images).toHaveLength(2);
+  });
+
   it("returns an empty list for malformed payloads", () => {
     expect(toGroups(null)).toEqual([]);
     expect(toGroups({})).toEqual([]);

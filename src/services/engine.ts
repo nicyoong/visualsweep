@@ -31,8 +31,12 @@ function nameFromPath(path: string): string {
 }
 
 export function toGroups(raw: unknown): DuplicateGroup[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.map((group, index) => {
+  // The engine returns either a bare group array or a { groups: [...] } envelope.
+  const source: unknown = raw && !Array.isArray(raw) && Array.isArray((raw as { groups?: unknown }).groups)
+    ? (raw as { groups: unknown }).groups
+    : raw;
+  if (!Array.isArray(source)) return [];
+  return source.map((group, index) => {
     const members: unknown[] = Array.isArray(group?.members) ? group.members : [];
     const images: ImageRecord[] = members.map((item, i) => {
       const member = item as Record<string, unknown>;
