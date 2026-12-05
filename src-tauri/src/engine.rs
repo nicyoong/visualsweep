@@ -80,8 +80,24 @@ mod tests {
     }
 
     #[test]
+    fn spawn_args_survive_a_spaced_and_unicode_database_path() {
+        let path = PathBuf::from("C:/Program Files/VisualSweep App/Ångstrom/cache.db");
+        let args = spawn_sidecar_args(path.as_path());
+        // The flag and the raw path survive verbatim so the sidecar opens the right cache.
+        assert_eq!(args, vec!["--db".to_string(), "C:/Program Files/VisualSweep App/Ångstrom/cache.db".to_string()]);
+    }
+
+    #[test]
     fn rejects_a_missing_root_directory() {
         assert!(validate_root("definitely/missing/path").is_err());
+    }
+
+    #[test]
+    fn rejects_an_existing_file_not_a_directory() {
+        let file = std::env::temp_dir().join("visualsweep-root-not-a-dir.txt");
+        std::fs::write(&file, "not a directory").expect("temp file writes");
+        assert!(validate_root(file.to_str().unwrap()).is_err());
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

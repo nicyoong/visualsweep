@@ -160,6 +160,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn command_json_matches_the_python_decoder_shape() {
+        // The sidecar's decode_request parses exactly these three keys.
+        let line = command_json("req-42", "start", json!({"root": "C:/Pics", "include_subdirectories": false}));
+        let parsed: serde_json::Value = serde_json::from_str(&line).expect("command json parses");
+        assert_eq!(parsed["id"], "req-42");
+        assert_eq!(parsed["command"], "start");
+        assert_eq!(parsed["params"]["root"], "C:/Pics");
+        assert_eq!(parsed["params"]["include_subdirectories"], false);
+        assert!(line.chars().all(|c| c != '\n' && c != '\r'), "command must be a single line");
+    }
+
+    #[test]
     fn progress_fields_drop_unknown_keys() {
         let payload = progress_fields(&json!({"found": 3, "extra": "drop"}));
         assert_eq!(payload["found"], 3);
