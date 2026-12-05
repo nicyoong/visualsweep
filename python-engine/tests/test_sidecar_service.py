@@ -1,8 +1,10 @@
 """Verify the sidecar engine service scan lifecycle core."""
 from PIL import Image
 from database import Database
+from scanner.models import ScanOutcome
+import sidecar.service as service_module
 from sidecar import EVENT_COMPLETED, EVENT_PROGRESS, EVENT_RESULT, EVENT_STARTED, Request
-from sidecar.service import EngineService
+from sidecar.service import EngineService, _workers_from
 
 
 def make_images(folder, count=6):
@@ -139,6 +141,33 @@ def test_dispatch_rejects_invalid_root(tmp_path):
         got: list = []
         service.dispatch(Request("u2", "start", {"root": str(tmp_path / "nope")}), lambda r: got.append(r.error))
     assert got == [{"code": "invalid_root", "message": "root is not an existing directory"}]
+
+
+def test_worker_count_falls_back_to_the_default_for_bad_values():
+    assert _workers_from(None) == 4
+    assert _workers_from("not a number") == 4
+    assert _workers_from(8) == 8
+    assert _workers_from(16) == 16
+
+
+def test_start_forwards_the_requested_worker_count(tmp_path, monkeypatch):
+    make_images(tmp_path, 2)
+    captured: dict = {}
+
+    def fake_scan(db, root, **kwargs):
+        captured.update(kwargs)
+        return ScanOutcome(1, 2, 2, 0, 0, False)
+
+    monkeypatch.setattr(service_module, "scan_directory", fake_scan)
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        service.dispatch(Request("w1", "start", {"root": str(tmp_path), "max_workers": 8}), lambda r: None)
+        service._thread.join()
+        assert captured["max_workers"] == 8
+
+        service.dispatch(Request("w2", "start", {"root": str(tmp_path)}), lambda r: None)
+        service._thread.join()
+        assert captured["max_workers"] == 4
 
 
 def test_errors_handler_returns_recorded_failures(tmp_path):

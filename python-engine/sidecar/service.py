@@ -64,7 +64,11 @@ class EngineService:
         if not root or not _is_dir(root):
             emit(fail(request.id, "error", "invalid_root", "root is not an existing directory"))
             return
-        self.begin_scan(root, emit, request_id=request.id, include_subdirectories=request.params.get("include_subdirectories", True))
+        self.begin_scan(
+            root, emit, request_id=request.id,
+            include_subdirectories=request.params.get("include_subdirectories", True),
+            max_workers=_workers_from(request.params.get("max_workers")),
+        )
 
     def handle_cancel(self, request, emit: Emit) -> None:
         emit(ok(request.id, EVENT_RESULT, {"cancelled": self.cancel_scan()}))
@@ -103,14 +107,14 @@ class EngineService:
             errors = list(self._errors)
         emit(ok(request.id, EVENT_RESULT, {"errors": errors}))
 
-    def begin_scan(self, root: str, emit: Emit, *, request_id: str, include_subdirectories: bool = True) -> threading.Thread:
+    def begin_scan(self, root: str, emit: Emit, *, request_id: str, include_subdirectories: bool = True, max_workers: int = 4) -> threading.Thread:
         with self._lock:
             self._cancel.clear()
             self._active = ActiveScan(root, "running")
             self._last_root = root
             self._last_subdirs = include_subdirectories
             self._thread = threading.Thread(
-                target=self._run, args=(root, include_subdirectories, request_id, emit), daemon=True,
+                target=self._run, args=(root, include_subdirectories, max_workers, request_id, emit), daemon=True,
             )
         emit(ok(request_id, EVENT_STARTED, {"root": root, "status": "running"}))
         self._thread.start()
@@ -138,13 +142,13 @@ class EngineService:
             snapshot = scan.snapshot()
         return snapshot
 
-    def _run(self, root: str, include_subdirectories: bool, request_id: str, emit: Emit) -> None:
+    def _run(self, root: str, include_subdirectories: bool, max_workers: int, request_id: str, emit: Emit) -> None:
         def progress(update: ScanProgress) -> None:
             snapshot = self._report_progress(update)
             emit(ok(request_id, EVENT_PROGRESS, snapshot))
 
         try:
-            outcome = scan_directory(self._db, root, include_subdirectories=include_subdirectories, cancel=self._cancel, progress=progress)
+            outcome = scan_directory(self._db, root, include_subdirectories=include_subdirectories, max_workers=max_workers, cancel=self._cancel, progress=progress)
         except Exception as error:  # noqa: BLE001
             with self._lock:
                 self._errors.append({"request_id": request_id, "code": "scan_failed", "message": str(error)})
@@ -163,6 +167,14 @@ def _is_dir(root: str) -> bool:
     from pathlib import Path
 
     return Path(root).is_dir()
+
+
+def _workers_from(value: Any) -> int:
+    """Read a requested worker count, falling back to the default of four."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 4
 
 
 def _load_hashed_records(db: Database) -> list[ImageRecord]:
