@@ -47,6 +47,7 @@ export type QuarantineItem = {
 export type ScanConfig = {
   folder: string;
   includeSubfolders: boolean;
+  threads: number;
   mode: DuplicateKind;
   threshold: number;
 };

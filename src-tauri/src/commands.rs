@@ -6,12 +6,18 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 use crate::engine::validate_root;
 use crate::sidecar;
 
+/// Report how many processing threads the scan engine will use on this machine.
+#[tauri::command]
+pub fn cpu_threads() -> u32 {
+    sidecar::thread_cap()
+}
+
 /// Start a scan in the engine and stream its progress.
 #[tauri::command]
-pub async fn start_scan(app: AppHandle, root: String, include_subdirectories: bool) -> Result<String, String> {
+pub async fn start_scan(app: AppHandle, root: String, include_subdirectories: bool, threads: u32) -> Result<String, String> {
     let path = validate_root(&root)?;
     allow_asset_directory(&app, &path)?;
-    sidecar::start_scan(&app, &root, include_subdirectories)
+    sidecar::start_scan(&app, &root, include_subdirectories, threads)
 }
 
 /// Let the webview load photos from the validated scan root through the asset protocol.
@@ -89,6 +95,12 @@ mod tests {
         // reach the engine; only plain filesystem paths are forwarded.
         let url = url::Url::parse("http://localhost/folder").expect("url parses");
         assert_eq!(folder_to_path(&FilePath::Url(url)), None);
+    }
+
+    #[test]
+    fn cpu_threads_reports_a_positive_machine_cap() {
+        assert!(cpu_threads() >= 1);
+        assert!(cpu_threads() <= sidecar::MAX_SCAN_THREADS);
     }
 
     #[test]

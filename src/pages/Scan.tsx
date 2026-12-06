@@ -36,7 +36,7 @@ export function ScanPage() {
           running ? (
             <Button variant="destructive" onClick={cancelScan}><Square className="h-3.5 w-3.5" />Cancel</Button>
           ) : (
-            <Button disabled={!folder} onClick={() => startScan({ folder, includeSubfolders, mode, threshold })}>
+            <Button disabled={!folder} onClick={() => startScan({ folder, includeSubfolders, threads: state.settings.threads, mode, threshold })}>
               <Play className="h-3.5 w-3.5" />Start Scan
             </Button>
           )

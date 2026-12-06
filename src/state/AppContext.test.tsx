@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AppProvider, useApp } from "./AppContext";
 
 const wrapper = ({ children }: { children: ReactNode }) => <AppProvider>{children}</AppProvider>;
-const config = { folder: "C:/Users/Admin/Pictures", includeSubfolders: true, mode: "exact", threshold: 90 } as const;
+const config = { folder: "C:/Users/Admin/Pictures", includeSubfolders: true, threads: 4, mode: "exact", threshold: 90 } as const;
 
 describe("AppProvider", () => {
   beforeEach(() => vi.useFakeTimers());

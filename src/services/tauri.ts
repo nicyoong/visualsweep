@@ -36,12 +36,18 @@ export const engine = {
 
   async startScan(config: ScanConfig): Promise<void> {
     if (!this.available) return;
-    await invoke("start_scan", { root: config.folder, includeSubdirectories: config.includeSubfolders });
+    await invoke("start_scan", { root: config.folder, includeSubdirectories: config.includeSubfolders, threads: config.threads });
   },
 
   async cancelScan(): Promise<void> {
     if (!this.available) return;
     await invoke("cancel_scan");
+  },
+
+  /** Report the thread cap the engine enforces on this machine. */
+  async cpuThreads(): Promise<number | null> {
+    if (!this.available) return null;
+    return await invoke<number>("cpu_threads");
   },
 
   async duplicateGroups(mode: string, threshold: number): Promise<unknown> {

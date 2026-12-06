@@ -59,15 +59,36 @@ pub fn spawn(app: AppHandle, db_dir: &std::path::PathBuf) -> Result<(), String> 
 }
 
 /// Send a command that streams live progress events. Returns the request id.
-pub fn start_scan(app: &AppHandle, root: &str, include_subdirectories: bool) -> Result<String, String> {
+pub fn start_scan(app: &AppHandle, root: &str, include_subdirectories: bool, threads: u32) -> Result<String, String> {
     let id = next_request_id();
-    let params = json!({"root": root, "include_subdirectories": include_subdirectories});
+    let params = json!({"root": root, "include_subdirectories": include_subdirectories, "max_workers": worker_threads(threads)});
     {
         let state = app.state::<SidecarState>();
         state.streaming.lock().expect("streaming lock").insert(id.clone());
     }
     write_command(app, &id, "start", params)?;
     Ok(id)
+}
+
+/// The hard upper bound on parallel workers a scan will ever use.
+pub const MAX_SCAN_THREADS: u32 = 20;
+
+/// Count the logical processors this process may use, with a conservative fallback.
+pub fn cpu_thread_count() -> u32 {
+    std::thread::available_parallelism()
+        .map(|count| count.get())
+        .unwrap_or(4) as u32
+}
+
+/// The cap for this machine: the lesser of its cores and the hard bound, so a
+/// powerful workstation and a small laptop both stay within their means.
+pub fn thread_cap() -> u32 {
+    cpu_thread_count().min(MAX_SCAN_THREADS).max(1)
+}
+
+/// Clamp a requested thread count to what this machine can actually run.
+pub fn worker_threads(threads: u32) -> u32 {
+    threads.clamp(1, thread_cap())
 }
 
 /// Request one shot read data and await the matching result line.
@@ -181,5 +202,20 @@ mod tests {
     #[test]
     fn request_ids_are_unique() {
         assert_ne!(next_request_id(), next_request_id());
+    }
+
+    #[test]
+    fn worker_threads_clamp_to_the_machine_bound() {
+        let cap = thread_cap();
+        assert!((1..=MAX_SCAN_THREADS).contains(&cap));
+        assert_eq!(worker_threads(0), 1);
+        assert_eq!(worker_threads(1), 1);
+        assert_eq!(worker_threads(cap), cap);
+        assert_eq!(worker_threads(u32::MAX), cap);
+    }
+
+    #[test]
+    fn cpu_thread_count_is_positive() {
+        assert!(cpu_thread_count() >= 1);
     }
 }

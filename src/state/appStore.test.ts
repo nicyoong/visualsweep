@@ -25,7 +25,7 @@ describe("app store settings and selection", () => {
 });
 
 describe("scan state transitions", () => {
-  const config = { folder: "C:/Users/Admin/Pictures", includeSubfolders: true, mode: "similar", threshold: 90 } as const;
+  const config = { folder: "C:/Users/Admin/Pictures", includeSubfolders: true, threads: 4, mode: "similar", threshold: 90 } as const;
 
   it("starts and advances a scan", () => {
     let state = appReducer(initialState, { type: "scan/start", config });
