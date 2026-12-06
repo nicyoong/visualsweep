@@ -148,7 +148,14 @@ class EngineService:
             emit(ok(request_id, EVENT_PROGRESS, snapshot))
 
         try:
-            outcome = scan_directory(self._db, root, include_subdirectories=include_subdirectories, max_workers=max_workers, cancel=self._cancel, progress=progress)
+            outcome = scan_directory(
+                self._db, root,
+                include_subdirectories=include_subdirectories,
+                max_workers=max_workers,
+                batch_size=_batch_size_for(max_workers),
+                cancel=self._cancel,
+                progress=progress,
+            )
         except Exception as error:  # noqa: BLE001
             with self._lock:
                 self._errors.append({"request_id": request_id, "code": "scan_failed", "message": str(error)})
@@ -175,6 +182,16 @@ def _workers_from(value: Any) -> int:
         return int(value)
     except (TypeError, ValueError):
         return 4
+
+
+# Files queued per worker. The original batch of 64 was 16 files for 4 workers;
+# scaling it keeps every worker busy as the thread count grows.
+BATCH_FILES_PER_WORKER = 16
+
+
+def _batch_size_for(max_workers: int) -> int:
+    """Size the scan batch for the worker count so each worker stays busy."""
+    return BATCH_FILES_PER_WORKER * max_workers
 
 
 def _load_hashed_records(db: Database) -> list[ImageRecord]:
