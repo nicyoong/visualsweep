@@ -1,5 +1,5 @@
 import { Maximize2 } from "lucide-react";
-import { ImageThumbnail } from "@/components/image/ImageThumbnail";
+import { ManagedThumbnail } from "@/components/image/ManagedThumbnail";
 import { Badge } from "@/components/ui/surface";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export function DuplicateImageCard({
     <div className={cn("overflow-hidden rounded-lg border bg-surface-raised transition-colors", selected ? "border-accent" : "border-border")}>
       <div className="relative h-36 bg-background">
         <button type="button" aria-label={`Preview ${image.name}`} onClick={onPreview} className="group block h-full w-full">
-          <ImageThumbnail path={image.path} name={image.name} tone={image.tone} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <ManagedThumbnail path={image.path} name={image.name} tone={image.tone} size={256} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
           <span className="absolute bottom-2 right-2 rounded-md bg-black/60 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100">
             <Maximize2 className="h-3 w-3" />
           </span>

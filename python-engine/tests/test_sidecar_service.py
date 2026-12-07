@@ -188,3 +188,36 @@ def test_errors_handler_returns_recorded_failures(tmp_path):
         got: list = []
         service.dispatch(Request("e1", "errors", {}), lambda r: got.append(r.data))
     assert got[0]["errors"] == [{"request_id": "x", "code": "c", "message": "m"}]
+
+def test_thumbnails_command_generates_into_a_managed_dir(tmp_path):
+    make_images(tmp_path, 3)
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        got: list = []
+        # The Rust bridge forwards a plain array of source path strings, so this
+        # is the wire shape the handler must understand end to end.
+        service.dispatch(
+            Request("t1", "thumbnails", {"images": [str(tmp_path / "img0.png")], "size": 64, "workers": 2}),
+            lambda r: got.append(r.data),
+        )
+    assert got[0]["thumbnails"][0]["status"] in ("generated", "cached")
+    storage = got[0]["storage"]
+    assert got[0]["thumbnails"][0]["file"].startswith(storage)
+
+
+def test_thumbnails_command_accepts_dict_entries_and_drops_invalid_ones(tmp_path):
+    make_images(tmp_path, 2)
+    with Database(tmp_path / "cache.db") as db:
+        service = EngineService(db)
+        got: list = []
+        service.dispatch(
+            Request(
+                "t2", "thumbnails",
+                {"images": [{"path": str(tmp_path / "img0.png")}, {"path": ""}, 7, str(tmp_path / "img1.png")], "size": 64},
+            ),
+            lambda r: got.append(r.data),
+        )
+        entries = got[0]["thumbnails"]
+        # The empty path and the non image entry are dropped; two remain.
+        assert len(entries) == 2
+        assert all(entry["status"] in ("generated", "cached") for entry in entries)

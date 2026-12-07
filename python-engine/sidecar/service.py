@@ -12,6 +12,7 @@ from detection import DetectionConfig, find_exact_duplicates, find_visual_duplic
 from scanner.engine import scan_directory
 from scanner.models import ScanProgress
 from sidecar import EVENT_CANCELLED, EVENT_COMPLETED, EVENT_PROGRESS, EVENT_RESULT, EVENT_STARTED, fail, ok
+from thumbnails import ThumbnailItem, generate_thumbnails
 
 Emit = Callable[[Any], None]
 
@@ -53,6 +54,7 @@ class EngineService:
             "duplicates": self.handle_duplicates,
             "stats": self.handle_stats,
             "errors": self.handle_errors,
+            "thumbnails": self.handle_thumbnails,
         }.get(request.command)
         if handler is None:
             emit(fail(request.id, "error", "unknown_command", f"no handler for {request.command}"))
@@ -106,6 +108,39 @@ class EngineService:
         with self._lock:
             errors = list(self._errors)
         emit(ok(request.id, EVENT_RESULT, {"errors": errors}))
+
+    def handle_thumbnails(self, request, emit: Emit) -> None:
+        params = request.params
+        size = int(params.get("size", 256))
+        workers = int(params.get("workers", 4))
+        items = [self._thumbnail_item(entry, size) for entry in params.get("images", [])]
+        items = [item for item in items if item is not None]
+        results = generate_thumbnails(items, self._thumbnail_dir(), max_workers=workers)
+        serialized = [{"path": r.path, "key": r.key, "status": r.status, "file": r.file,
+                       "width": size, "height": size}
+                      for r in results]
+        emit(ok(request.id, EVENT_RESULT, {"thumbnails": serialized, "storage": str(self._thumbnail_dir())}))
+
+    @staticmethod
+    def _thumbnail_item(entry, size: int) -> ThumbnailItem | None:
+        """Turn one wire entry into a generation item.
+
+        The Rust bridge forwards a plain array of source path strings, but the
+        handler also tolerates an object form so a future richer payload still
+        works. Anything without a usable path is dropped rather than crash.
+        """
+        if isinstance(entry, str):
+            path = entry
+        elif isinstance(entry, dict):
+            path = str(entry.get("path", ""))
+        else:
+            return None
+        if not path:
+            return None
+        return ThumbnailItem(path=path, width=size, height=size)
+
+    def _thumbnail_dir(self) -> str:
+        return str(self._db.path.parent / "thumbnails")
 
     def begin_scan(self, root: str, emit: Emit, *, request_id: str, include_subdirectories: bool = True, max_workers: int = 4) -> threading.Thread:
         with self._lock:
