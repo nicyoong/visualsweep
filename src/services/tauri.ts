@@ -4,6 +4,15 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 export type { UnlistenFn };
 import type { ScanConfig } from "@/types";
 
+export interface ThumbnailResult {
+  path: string;
+  key: string;
+  status: "generated" | "cached" | "missing" | "corrupt";
+  file: string | null;
+  width: number;
+  height: number;
+}
+
 export interface ProgressEnvelope {
   request_id: string;
   payload: { found: number; processed: number; cached: number; failed: number; current: string };
@@ -53,6 +62,12 @@ export const engine = {
   async duplicateGroups(mode: string, threshold: number): Promise<unknown> {
     if (!this.available) return [];
     return await invoke("duplicate_groups", { mode, threshold });
+  },
+
+  /** Generate application managed thumbnails and report each safe result path. */
+  async generateThumbnails(paths: string[], size: number, workers = 4): Promise<ThumbnailResult[]> {
+    if (!this.available) return [];
+    return await invoke<ThumbnailResult[]>("generate_thumbnails", { images: paths, size, workers });
   },
 
   async scanStats(): Promise<Record<string, unknown> | null> {

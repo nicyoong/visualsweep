@@ -35,4 +35,20 @@ describe("engine bridge forwarding inside the Tauri runtime", () => {
     await engine.startScan({ folder: "C:/pics", includeSubfolders: false, threads: 16, mode: "exact", threshold: 85 });
     expect(invoke).toHaveBeenCalledWith("start_scan", { root: "C:/pics", includeSubdirectories: false, threads: 16 });
   });
+
+  it("forwards the managed thumbnail request and returns safe results", async () => {
+    vi.mocked(isTauri).mockReturnValue(true);
+    const results = [{ path: "C:/a.jpg", key: "k", status: "generated", file: "/managed/k.jpg", width: 256, height: 256 }];
+    vi.mocked(invoke).mockResolvedValue(results as never);
+    const got = await engine.generateThumbnails(["C:/a.jpg"], 256, 8);
+    expect(invoke).toHaveBeenCalledWith("generate_thumbnails", { images: ["C:/a.jpg"], size: 256, workers: 8 });
+    expect(got).toEqual(results);
+  });
+});
+
+describe("engine bridge thumbnail call outside the Tauri runtime", () => {
+  it("returns an empty thumbnail list instead of touching the filesystem", async () => {
+    vi.mocked(isTauri).mockReturnValue(false);
+    await expect(engine.generateThumbnails(["C:/a.jpg"], 256, 4)).resolves.toEqual([]);
+  });
 });

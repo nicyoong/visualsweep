@@ -2,8 +2,8 @@ import { useState } from "react";
 import { RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/surface";
+import { ManagedThumbnail } from "@/components/image/ManagedThumbnail";
 import { formatBytes } from "@/lib/format";
-import { ImageThumbnail } from "@/components/image/ImageThumbnail";
 import type { ImageRecord } from "@/types";
 
 export function ImagePreview({ image, onClose }: { image: ImageRecord | null; onClose: () => void }) {
@@ -27,10 +27,12 @@ export function ImagePreview({ image, onClose }: { image: ImageRecord | null; on
           <Button variant="ghost" size="icon" aria-label="Close preview" onClick={onClose}><X className="h-4 w-4" /></Button>
         </div>
         <div className="flex h-[420px] items-center justify-center overflow-hidden bg-background/60 p-6">
-          <ImageThumbnail
+          <ManagedThumbnail
             path={image.path}
             name={image.name}
             tone={image.tone}
+            size={1024}
+            startAt={256}
             dataZoom={zoom}
             style={{ transform: `scale(${zoom})` }}
             className="max-h-full max-w-full rounded-lg object-contain shadow-xl transition-transform duration-200"
