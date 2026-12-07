@@ -36,13 +36,21 @@ describe("engine bridge forwarding inside the Tauri runtime", () => {
     expect(invoke).toHaveBeenCalledWith("start_scan", { root: "C:/pics", includeSubdirectories: false, threads: 16 });
   });
 
-  it("forwards the managed thumbnail request and returns safe results", async () => {
+  it("forwards the managed thumbnail request and unwraps the engine payload", async () => {
     vi.mocked(isTauri).mockReturnValue(true);
     const results = [{ path: "C:/a.jpg", key: "k", status: "generated", file: "/managed/k.jpg", width: 256, height: 256 }];
-    vi.mocked(invoke).mockResolvedValue(results as never);
+    // The Rust command returns a wrapped object, not a bare array. The bridge
+    // must unwrap it, or the store iterates an object and no thumbnail records.
+    vi.mocked(invoke).mockResolvedValue({ thumbnails: results, storage: "/managed" } as never);
     const got = await engine.generateThumbnails(["C:/a.jpg"], 256, 8);
     expect(invoke).toHaveBeenCalledWith("generate_thumbnails", { images: ["C:/a.jpg"], size: 256, workers: 8 });
     expect(got).toEqual(results);
+  });
+
+  it("returns an empty list when the engine omits the thumbnail array", async () => {
+    vi.mocked(isTauri).mockReturnValue(true);
+    vi.mocked(invoke).mockResolvedValue({ thumbnails: undefined, storage: "/managed" } as never);
+    await expect(engine.generateThumbnails(["C:/a.jpg"], 256, 8)).resolves.toEqual([]);
   });
 });
 

@@ -67,7 +67,11 @@ export const engine = {
   /** Generate application managed thumbnails and report each safe result path. */
   async generateThumbnails(paths: string[], size: number, workers = 4): Promise<ThumbnailResult[]> {
     if (!this.available) return [];
-    return await invoke<ThumbnailResult[]>("generate_thumbnails", { images: paths, size, workers });
+    const payload = await invoke<{ thumbnails: ThumbnailResult[]; storage: string }>(
+      "generate_thumbnails",
+      { images: paths, size, workers },
+    );
+    return Array.isArray(payload?.thumbnails) ? payload.thumbnails : [];
   },
 
   async scanStats(): Promise<Record<string, unknown> | null> {
