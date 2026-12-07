@@ -37,7 +37,9 @@ pub fn run() {
             commands::scan_stats,
             commands::scan_errors,
             commands::pick_folder,
-            commands::cpu_threads
+            commands::cpu_threads,
+            commands::thumbnail_dir,
+            commands::generate_thumbnails
         ]);
 
     let app = builder
@@ -50,6 +52,8 @@ pub fn run() {
                 if let Ok(db_dir) = handle.path().app_data_dir() {
                     let _ = std::fs::create_dir_all(&db_dir);
                     let _ = sidecar::spawn(handle.clone(), &db_dir);
+                    let thumb_dir = db_dir.join("thumbnails");
+                    let _ = commands::allow_thumbnail_dir(&handle, &thumb_dir);
                 }
             }
             Some(SidecarPhase::Stop) => sidecar::shutdown(handle),

@@ -5,6 +5,49 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::engine::validate_root;
 use crate::sidecar;
+use std::path::Path;
+
+/// Return the application managed thumbnail storage directory.
+#[tauri::command]
+pub fn thumbnail_dir(app: AppHandle) -> Result<String, String> {
+    let dir = app.path().app_data_dir().map_err(|error| format!("app data dir failed: {error}"))?
+        .join("thumbnails");
+    std::fs::create_dir_all(&dir).map_err(|error| format!("thumbnail dir failed: {error}"))?;
+    allow_thumbnail_dir(&app, &dir)?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Generate managed thumbnails for the requested source files and report each
+/// safe, application managed result path back to the interface.
+#[tauri::command]
+pub async fn generate_thumbnails(
+    app: AppHandle,
+    images: Vec<String>,
+    size: u32,
+    workers: u32,
+) -> Result<Value, String> {
+    let params = json!({"images": images, "size": size, "workers": workers});
+    let result = sidecar::request(&app, "thumbnails", params).await?;
+    let storage = result.get("storage").and_then(Value::as_str)
+        .ok_or("engine did not report a thumbnail storage path")?
+        .to_owned();
+    allow_thumbnail_dir(&app, Path::new(&storage))?;
+    Ok(safe_thumbnail_payload(result, &storage))
+}
+
+/// Narrow a thumbnail result to files that live inside the managed storage dir.
+/// Anything the engine reports outside it is dropped before reaching the UI.
+pub fn safe_thumbnail_payload(result: Value, storage: &str) -> Value {
+    let managed = result.get("thumbnails").and_then(Value::as_array).cloned().unwrap_or_default();
+    let safe: Vec<Value> = managed
+        .into_iter()
+        .filter(|item| {
+            item.get("file").and_then(Value::as_str)
+                .is_some_and(|file| Path::new(file).starts_with(storage))
+        })
+        .collect();
+    json!({"thumbnails": safe, "storage": storage})
+}
 
 /// Report how many processing threads the scan engine will use on this machine.
 #[tauri::command]
@@ -15,8 +58,7 @@ pub fn cpu_threads() -> u32 {
 /// Start a scan in the engine and stream its progress.
 #[tauri::command]
 pub async fn start_scan(app: AppHandle, root: String, include_subdirectories: bool, threads: u32) -> Result<String, String> {
-    let path = validate_root(&root)?;
-    allow_asset_directory(&app, &path)?;
+    validate_root(&root)?;
     sidecar::start_scan(&app, &root, include_subdirectories, threads)
 }
 
@@ -25,6 +67,12 @@ fn allow_asset_directory(app: &AppHandle, path: &std::path::Path) -> Result<(), 
     app.asset_protocol_scope()
         .allow_directory(path, true)
         .map_err(|error| format!("asset scope update failed: {error}"))
+}
+
+/// Let the webview load only managed thumbnails through the asset protocol. This
+/// keeps the interface away from arbitrary source paths and the raw scan root.
+pub fn allow_thumbnail_dir(app: &AppHandle, dir: &Path) -> Result<(), String> {
+    allow_asset_directory(app, dir)
 }
 
 /// Ask the engine to stop the active scan.
@@ -118,5 +166,21 @@ mod tests {
 
         let manifest = std::fs::read_to_string("Cargo.toml").expect("manifest reads");
         assert!(manifest.contains("protocol-asset"), "the protocol-asset feature must be on");
+    }
+
+    #[test]
+    fn safe_thumbnail_payload_drops_files_outside_the_storage_dir() {
+        let result = json!({
+            "storage": "C:/AppData/thumbnails",
+            "thumbnails": [
+                {"path": "a.jpg", "file": "C:/AppData/thumbnails/ab/a.jpg"},
+                {"path": "b.jpg", "file": "C:/Other/b.jpg"},
+                {"path": "c.jpg"}
+            ]
+        });
+        let payload = safe_thumbnail_payload(result, "C:/AppData/thumbnails");
+        let kept = payload["thumbnails"].as_array().expect("an array");
+        assert_eq!(kept.len(), 1, "only the file inside storage survives");
+        assert_eq!(kept[0]["path"], "a.jpg");
     }
 }
