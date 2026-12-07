@@ -8,7 +8,7 @@ ENGINE_ROOT = Path(__file__).resolve().parent
 
 # Modules PyInstaller cannot always infer from the frozen entry point.
 HIDDEN_IMPORTS = [
-    "scanner", "database", "detection", "quarantine", "sidecar",
+    "scanner", "database", "detection", "quarantine", "sidecar", "thumbnails",
     "PIL", "PIL.Image", "imagehash", "numpy", "scipy", "scipy.fftpack",
 ]
 ENTRY_POINT = str(ENGINE_ROOT / "sidecar" / "main.py")
