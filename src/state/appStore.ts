@@ -1,5 +1,5 @@
 import { defaultSettings, mockGroups, mockActivity, mockQuarantine } from "@/lib/mockData";
-import type { AppSettings, DuplicateGroup, DuplicateKind, QuarantineItem, ScanActivity, ScanConfig, ScanStatus } from "@/types";
+import type { AppSettings, DuplicateGroup, DuplicateKind, ImageRecord, QuarantineItem, ScanActivity, ScanConfig, ScanStatus } from "@/types";
 
 export type ScanState = {
   status: ScanStatus;
