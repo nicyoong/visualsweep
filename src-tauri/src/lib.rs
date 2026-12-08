@@ -39,7 +39,10 @@ pub fn run() {
             commands::pick_folder,
             commands::cpu_threads,
             commands::thumbnail_dir,
-            commands::generate_thumbnails
+            commands::generate_thumbnails,
+            commands::quarantine_files,
+            commands::restore_operation,
+            commands::quarantine_history
         ]);
 
     let app = builder
