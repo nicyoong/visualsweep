@@ -4,7 +4,7 @@ import hashlib
 import pytest
 
 from database.connection import Database
-from quarantine.move import sha256_file, unique_destination
+from quarantine.move import plan_move, sha256_file, unique_destination
 
 
 def test_sha256_file_reports_known_digest(tmp_path):
@@ -21,3 +21,30 @@ def test_unique_destination_never_overwrites(tmp_path):
     assert (first.name, second.name, third.name) == (
         "photo.jpg", "photo (2).jpg", "photo (3).jpg"
     )
+
+
+def test_plan_move_reserves_a_same_batch_collision(tmp_path):
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    source_a = tmp_path / "dup.jpg"
+    source_b = sub / "dup.jpg"
+    source_a.write_bytes(b"aa")
+    source_b.write_bytes(b"bb")
+    with Database(tmp_path / "cache.db") as db:
+        op_id, planned = plan_move(db, [source_a, source_b], tmp_path / "q")
+    assert [entry.quarantine_path.name for entry in planned] == [
+        "dup.jpg", "dup (2).jpg"
+    ]
+    assert op_id
+
+
+def test_plan_move_reserves_colliding_names_and_rejects_missing(tmp_path):
+    a = tmp_path / "a.jpg"
+    b = tmp_path / "b.jpg"
+    a.write_bytes(b"aa")
+    b.write_bytes(b"bb")
+    with Database(tmp_path / "cache.db") as db:
+        sources = [a, b, tmp_path / "missing.jpg"]
+        with pytest.raises(Exception) as raised:
+            plan_move(db, sources, tmp_path / "q")
+    assert "missing.jpg" in str(raised.value)

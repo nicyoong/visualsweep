@@ -64,3 +64,46 @@ def is_regular_non_symlink(path: Path) -> bool:
     selected, which would move data the user did not choose to move.
     """
     return not path.is_symlink() and path.is_file()
+
+
+@dataclass(frozen=True)
+class PlannedFile:
+    """A validated source file paired with its safe quarantine destination."""
+
+    seq: int
+    original_path: Path
+    quarantine_path: Path
+    file_size: int
+    sha256: str
+
+
+def plan_move(
+    db: Database,
+    sources: list[Path],
+    quarantine_root: Path,
+) -> tuple[str, list[PlannedFile]]:
+    """Validate ``sources`` and reserve a resumable operation.
+
+    Each source must be a regular, non symlink file. Its size and SHA-256 are
+    recorded, a collision free destination is reserved, and both are written
+    to the manifest so an interrupted batch can be resumed.
+    """
+    if not sources:
+        raise QuarantineError("no files were selected for quarantine")
+    quarantine_root.mkdir(parents=True, exist_ok=True)
+    planned: list[PlannedFile] = []
+    taken: set[Path] = set()
+    manifest_rows: list[tuple[str, int, str]] = []
+    for seq, source in enumerate(sources):
+        if not is_regular_non_symlink(source):
+            raise QuarantineError(f"cannot quarantine (missing or link): {source}")
+        size = source.stat().st_size
+        digest = sha256_file(source)
+        destination = unique_destination(quarantine_root, source.name, taken)
+        taken.add(destination)
+        planned.append(PlannedFile(seq, source, destination, size, digest))
+        manifest_rows.append((str(source), size, digest))
+    op_id = begin_operation(db, manifest_rows)
+    for entry in planned:
+        assign_destination(db, op_id, entry.seq, str(entry.quarantine_path))
+    return op_id, planned
