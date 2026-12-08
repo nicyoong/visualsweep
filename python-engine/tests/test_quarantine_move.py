@@ -8,9 +8,12 @@ from quarantine.move import (
     QuarantineError,
     copy_verified,
     plan_move,
+    release_source,
     sha256_file,
+    transfer_one,
     unique_destination,
 )
+import quarantine.move as move_module
 
 
 def test_sha256_file_reports_known_digest(tmp_path):
@@ -43,7 +46,46 @@ def test_copy_verified_moves_bytes_and_rejects_a_corrupt_copy(tmp_path):
     assert not broken.exists()
 
 
-def test_plan_move_reserves_a_same_batch_collision(tmp_path):
+def test_transfer_one_releases_source_and_marks_moved(tmp_path, monkeypatch):
+    monkeypatch.setattr(move_module, "same_volume", lambda a, b: False)
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(b"the-bytes")
+    with Database(tmp_path / "cache.db") as db:
+        op_id, planned = plan_move(db, [source], tmp_path / "q")
+        transfer_one(db, op_id, planned[0])
+        assert not source.exists()
+        assert planned[0].quarantine_path.read_bytes() == b"the-bytes"
+        with db.read() as connection:
+            state = connection.execute(
+                "SELECT state FROM quarantine_op_files WHERE op_id = ?", (op_id,)
+            ).fetchone()[0]
+            held = connection.execute(
+                "SELECT quarantined_bytes FROM quarantine_ops WHERE op_id = ?", (op_id,)
+            ).fetchone()[0]
+    assert state == "moved"
+    assert held == 9
+
+
+def test_release_source_refuses_when_digest_mismatch(tmp_path):
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(b"original")
+    dest = tmp_path / "q" / "photo.jpg"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(b"tampered")
+    with pytest.raises(QuarantineError):
+        release_source(source, dest, sha256_file(source))
+    assert source.exists()
+
+
+def test_transfer_one_refuses_to_overwrite_existing_destination(tmp_path):
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(b"data")
+    with Database(tmp_path / "cache.db") as db:
+        op_id, planned = plan_move(db, [source], tmp_path / "q")
+        planned[0].quarantine_path.write_bytes(b"existing")
+        with pytest.raises(QuarantineError):
+            transfer_one(db, op_id, planned[0])
+    assert source.exists()
     sub = tmp_path / "sub"
     sub.mkdir()
     source_a = tmp_path / "dup.jpg"
@@ -68,16 +110,3 @@ def test_plan_move_reserves_colliding_names_and_rejects_missing(tmp_path):
         with pytest.raises(Exception) as raised:
             plan_move(db, sources, tmp_path / "q")
     assert "missing.jpg" in str(raised.value)
-
-
-def test_release_source_refuses_when_digest_mismatch(tmp_path):
-    from quarantine.move import QuarantineError, release_source, sha256_file
-
-    source = tmp_path / "photo.jpg"
-    source.write_bytes(b"original")
-    dest = tmp_path / "q" / "photo.jpg"
-    dest.parent.mkdir(parents=True)
-    dest.write_bytes(b"tampered")
-    with pytest.raises(QuarantineError):
-        release_source(source, dest, sha256_file(source))
-    assert source.exists()
