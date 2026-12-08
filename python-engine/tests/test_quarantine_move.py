@@ -86,6 +86,21 @@ def test_transfer_one_refuses_to_overwrite_existing_destination(tmp_path):
         with pytest.raises(QuarantineError):
             transfer_one(db, op_id, planned[0])
     assert source.exists()
+
+
+def test_transfer_one_resumes_an_interrupted_cross_volume_copy(tmp_path, monkeypatch):
+    monkeypatch.setattr(move_module, "same_volume", lambda a, b: False)
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(b"resume-me")
+    with Database(tmp_path / "cache.db") as db:
+        op_id, planned = plan_move(db, [source], tmp_path / "q")
+        copy_verified(source, planned[0].quarantine_path, planned[0].sha256)
+        transfer_one(db, op_id, planned[0])  # a rerun only releases the source
+    assert not source.exists()
+    assert planned[0].quarantine_path.read_bytes() == b"resume-me"
+
+
+def test_plan_move_reserves_a_same_batch_collision(tmp_path):
     sub = tmp_path / "sub"
     sub.mkdir()
     source_a = tmp_path / "dup.jpg"

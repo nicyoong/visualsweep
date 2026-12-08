@@ -11,7 +11,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from database.connection import Database
-from database.manifest import assign_destination, begin_operation
+from database.manifest import (
+    add_quarantined_bytes,
+    assign_destination,
+    begin_operation,
+    set_file_state,
+)
 
 _CHUNK = 1024 * 1024
 
@@ -115,10 +120,14 @@ def verify_digest(path: Path, expected_sha256: str) -> bool:
 
 
 def same_volume(a: Path, b: Path) -> bool:
-    """True when both paths live on the same filesystem volume."""
+    """True when both paths live on the same filesystem volume.
+
+    The destination may not exist yet, so the existing parent directories are
+    compared instead of the file paths themselves.
+    """
     import os
 
-    return os.stat(a).st_dev == os.stat(b).st_dev
+    return os.stat(a).st_dev == os.stat(b.parent).st_dev
 
 
 def release_source(source: Path, quarantine_path: Path, expected_sha256: str) -> None:
@@ -126,41 +135,47 @@ def release_source(source: Path, quarantine_path: Path, expected_sha256: str) ->
 
     This is the single place a user photo's original location is cleared. It is
     gated: it re-verifies the quarantine digest first and refuses to touch the
-    source if the copy does not match, so no bytes are ever lost. Same volume
-    moves use an atomic rename and never call this.
+    source if the copy does not match, so no bytes are ever lost. It is a no-op
+    when the source is already gone, which keeps resumes idempotent.
     """
     if not verify_digest(quarantine_path, expected_sha256):
         raise QuarantineError(
             f"refusing to release {source.name}; the quarantine copy failed verification"
         )
-    source.unlink()
+    if source.is_file():
+        source.unlink()
 
 
 def transfer_one(db: Database, op_id: str, entry: PlannedFile) -> None:
     """Move one planned file into quarantine, recording manifest state.
 
-    Same volume: a single atomic rename preserves the file, no copy, no delete.
-    Cross volume: copy to a temp name, verify the digest, then release the
-    source. Every state change is written to the manifest so an interrupt
-    leaves a resumable record. Never overwrites an existing destination.
+    Idempotent: if the quarantine copy already exists and matches the recorded
+    digest (an interrupted cross volume copy) only the source is released. An
+    existing unrelated file is never overwritten. Same volume moves are a
+    single atomic rename; cross volume moves copy, verify, then release.
     """
-    from database import manifest
-
     source, dest = entry.original_path, entry.quarantine_path
     if dest.exists():
-        raise QuarantineError(f"refusing to overwrite existing file {dest}")
-    manifest.set_file_state(db, op_id, entry.seq, "copying")
+        if not verify_digest(dest, entry.sha256):
+            raise QuarantineError(f"refusing to overwrite existing file {dest}")
+        release_source(source, dest, entry.sha256)
+        set_file_state(db, op_id, entry.seq, "moved")
+        return
+    if not source.is_file():
+        raise QuarantineError(f"source is no longer available: {source.name}")
+    set_file_state(db, op_id, entry.seq, "copying")
     try:
         if same_volume(source, dest):
+            dest.parent.mkdir(parents=True, exist_ok=True)
             source.rename(dest)
         else:
             copy_verified(source, dest, entry.sha256)
-            manifest.set_file_state(db, op_id, entry.seq, "verifying")
+            set_file_state(db, op_id, entry.seq, "verifying")
             release_source(source, dest, entry.sha256)
-        manifest.set_file_state(db, op_id, entry.seq, "moved")
-        manifest.add_quarantined_bytes(db, op_id, entry.file_size)
+        set_file_state(db, op_id, entry.seq, "moved")
+        add_quarantined_bytes(db, op_id, entry.file_size)
     except BaseException:
-        manifest.set_file_state(db, op_id, entry.seq, "failed")
+        set_file_state(db, op_id, entry.seq, "failed")
         raise
 
 
