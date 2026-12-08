@@ -48,6 +48,16 @@ describe("workspace pages", () => {
     const move = screen.getByRole("button", { name: "Move 1 to Quarantine" });
     expect(move.getAttribute("disabled")).toBeNull();
     fireEvent.click(move);
+    // The confirmation dialog previews the file and its total size before anything moves.
+    expect(screen.getByRole("dialog", { name: "Confirm quarantine" })).toBeTruthy();
+    expect(screen.getByText(/total size/)).toBeTruthy();
+    // Cancel leaves the file in place.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Confirm quarantine" })).toBeNull();
+    expect(screen.getByText("IMG_2041 (1).jpg")).toBeTruthy();
+    // Confirming the second time moves the file out of the group.
+    fireEvent.click(move);
+    fireEvent.click(screen.getByRole("button", { name: "Move to Quarantine" }));
     expect(screen.queryByText("IMG_2041 (1).jpg")).toBeNull();
   });
 
