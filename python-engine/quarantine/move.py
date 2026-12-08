@@ -119,6 +119,21 @@ def same_volume(a: Path, b: Path) -> bool:
     import os
 
     return os.stat(a).st_dev == os.stat(b).st_dev
+
+
+def release_source(source: Path, quarantine_path: Path, expected_sha256: str) -> None:
+    """Remove a source copy only after its verified quarantine twin exists.
+
+    This is the single place a user photo's original location is cleared. It is
+    gated: it re-verifies the quarantine digest first and refuses to touch the
+    source if the copy does not match, so no bytes are ever lost. Same volume
+    moves use an atomic rename and never call this.
+    """
+    if not verify_digest(quarantine_path, expected_sha256):
+        raise QuarantineError(
+            f"refusing to release {source.name}; the quarantine copy failed verification"
+        )
+    source.unlink()
 def plan_move(
     db: Database,
     sources: list[Path],

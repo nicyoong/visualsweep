@@ -68,3 +68,16 @@ def test_plan_move_reserves_colliding_names_and_rejects_missing(tmp_path):
         with pytest.raises(Exception) as raised:
             plan_move(db, sources, tmp_path / "q")
     assert "missing.jpg" in str(raised.value)
+
+
+def test_release_source_refuses_when_digest_mismatch(tmp_path):
+    from quarantine.move import QuarantineError, release_source, sha256_file
+
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(b"original")
+    dest = tmp_path / "q" / "photo.jpg"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(b"tampered")
+    with pytest.raises(QuarantineError):
+        release_source(source, dest, sha256_file(source))
+    assert source.exists()
