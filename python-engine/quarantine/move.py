@@ -98,6 +98,27 @@ class PlannedFile:
     sha256: str
 
 
+@dataclass(frozen=True)
+class QuarantineReport:
+    """The outcome of a quarantine batch, ready for the interface."""
+
+    op_id: str
+    moved: int
+    held: int
+    failed: list[str]
+    quarantined_bytes: int
+
+
+def verify_digest(path: Path, expected_sha256: str) -> bool:
+    """Confirm ``path`` still matches the digest recorded before the move."""
+    return path.is_file() and sha256_file(path) == expected_sha256
+
+
+def same_volume(a: Path, b: Path) -> bool:
+    """True when both paths live on the same filesystem volume."""
+    import os
+
+    return os.stat(a).st_dev == os.stat(b).st_dev
 def plan_move(
     db: Database,
     sources: list[Path],
