@@ -15,7 +15,9 @@ from database.manifest import (
     add_quarantined_bytes,
     assign_destination,
     begin_operation,
+    operation_rows,
     set_file_state,
+    set_operation_state,
 )
 
 _CHUNK = 1024 * 1024
@@ -209,3 +211,55 @@ def plan_move(
     for entry in planned:
         assign_destination(db, op_id, entry.seq, str(entry.quarantine_path))
     return op_id, planned
+
+
+def run_operation(db: Database, op_id: str, planned: list[PlannedFile]) -> QuarantineReport:
+    """Move every pending or failed file in an operation and report the outcome.
+
+    A rerun skips files already moved, so it never re-copies or overwrites. A
+    per-file error is recorded and the batch continues: failed files keep their
+    originals and the operation stays resumable. Complete only when nothing
+    fails, interrupted otherwise.
+    """
+    pending = [entry for entry in planned if entry.seq in _retryable_seqs(db, op_id)]
+    failed: list[str] = []
+    moved = 0
+    for entry in pending:
+        try:
+            transfer_one(db, op_id, entry)
+            moved += 1
+        except Exception as error:  # noqa: BLE001 one bad file must not stop the batch
+            set_file_state(db, op_id, entry.seq, "failed")
+            failed.append(f"{entry.original_path.name}: {error}")
+    state = "interrupted" if failed else "complete"
+    set_operation_state(db, op_id, state, f"{len(failed)} files failed" if failed else "")
+    return QuarantineReport(op_id, moved, _count_state(db, op_id, "moved"),
+                           failed, _sum_bytes(db, op_id, "moved"))
+
+
+def quarantine_batch(db: Database, sources: list[Path], quarantine_root: Path) -> QuarantineReport:
+    """Quarantine a freshly selected batch in one resumable operation."""
+    op_id, planned = plan_move(db, sources, quarantine_root)
+    return run_operation(db, op_id, planned)
+
+
+def resume_operation(db: Database, op_id: str, quarantine_root: Path) -> QuarantineReport:
+    """Finish an interrupted operation, revalidating every manifest row."""
+    rows = operation_rows(db, op_id)
+    planned = [PlannedFile(row[0], Path(row[1]),
+                           Path(row[2]) or unique_destination(quarantine_root, Path(row[1]).name),
+                           row[3], row[4]) for row in rows]
+    return run_operation(db, op_id, planned)
+
+
+def _retryable_seqs(db: Database, op_id: str) -> set[int]:
+    return {row[0] for row in operation_rows(db, op_id)
+            if row[5] in ("pending", "copying", "verifying", "failed")}
+
+
+def _count_state(db: Database, op_id: str, state: str) -> int:
+    return sum(1 for row in operation_rows(db, op_id) if row[5] == state)
+
+
+def _sum_bytes(db: Database, op_id: str, state: str) -> int:
+    return sum(row[3] for row in operation_rows(db, op_id) if row[5] == state)
