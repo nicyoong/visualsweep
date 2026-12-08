@@ -7,8 +7,11 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from database import Database
+from database.manifest import list_operations
 from database.records import COLUMNS, ImageRecord
 from detection import DetectionConfig, find_exact_duplicates, find_visual_duplicates
+from pathlib import Path
+from quarantine import QuarantineError, quarantine_batch, restore_operation
 from scanner.engine import scan_directory
 from scanner.models import ScanProgress
 from sidecar import EVENT_CANCELLED, EVENT_COMPLETED, EVENT_PROGRESS, EVENT_RESULT, EVENT_STARTED, fail, ok
@@ -55,6 +58,9 @@ class EngineService:
             "stats": self.handle_stats,
             "errors": self.handle_errors,
             "thumbnails": self.handle_thumbnails,
+            "quarantine": self.handle_quarantine,
+            "restore": self.handle_restore,
+            "history": self.handle_history,
         }.get(request.command)
         if handler is None:
             emit(fail(request.id, "error", "unknown_command", f"no handler for {request.command}"))
@@ -120,6 +126,37 @@ class EngineService:
                        "width": size, "height": size}
                       for r in results]
         emit(ok(request.id, EVENT_RESULT, {"thumbnails": serialized, "storage": str(self._thumbnail_dir())}))
+
+    def handle_quarantine(self, request, emit: Emit) -> None:
+        paths = [str(item) for item in request.params.get("paths", [])]
+        quarantine_root = self._quarantine_root()
+        try:
+            report = quarantine_batch(self._db, [Path(item) for item in paths], quarantine_root)
+        except QuarantineError as error:
+            emit(fail(request.id, "error", "quarantine_rejected", str(error)))
+            return
+        payload = {"opId": report.op_id, "moved": report.moved, "held": report.held,
+                   "failed": report.failed, "bytes": report.quarantined_bytes}
+        emit(ok(request.id, EVENT_RESULT, payload))
+
+    def handle_restore(self, request, emit: Emit) -> None:
+        op_id = str(request.params.get("opId", ""))
+        if not op_id:
+            emit(fail(request.id, "error", "restore_missing_id", "no operation id supplied"))
+            return
+        report = restore_operation(self._db, op_id, self._quarantine_root())
+        payload = {"opId": report.op_id, "restored": report.restored,
+                   "failed": report.failed, "bytes": report.freed_bytes}
+        emit(ok(request.id, EVENT_RESULT, payload))
+
+    def handle_history(self, request, emit: Emit) -> None:
+        entries = list_operations(self._db, limit=int(request.params.get("limit", 20)))
+        serialized = [{"id": row[0], "status": row[1], "createdNs": row[2], "message": row[3],
+                        "bytes": row[4], "files": row[5], "moved": row[6]} for row in entries]
+        emit(ok(request.id, EVENT_RESULT, {"operations": serialized}))
+
+    def _quarantine_root(self) -> Path:
+        return self._db.path.parent / "quarantine"
 
     @staticmethod
     def _thumbnail_item(entry, size: int) -> ThumbnailItem | None:
