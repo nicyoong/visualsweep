@@ -42,3 +42,32 @@ def begin_operation(db: Database, files: list[tuple[str, int, str]]) -> str:
                 (op_id, seq, path, size, digest),
             )
     return op_id
+
+
+def assign_destination(db: Database, op_id: str, seq: int, quarantine_path: str) -> None:
+    """Attach the chosen collision free quarantine path to a pending file."""
+    with db.transaction() as connection:
+        connection.execute(
+            "UPDATE quarantine_op_files SET quarantine_path = ? "
+            "WHERE op_id = ? AND seq = ?",
+            (quarantine_path, op_id, seq),
+        )
+
+
+def set_file_state(db: Database, op_id: str, seq: int, state: str) -> None:
+    """Move one file to a new manifest state such as copying or moved."""
+    with db.transaction() as connection:
+        connection.execute(
+            "UPDATE quarantine_op_files SET state = ? WHERE op_id = ? AND seq = ?",
+            (state, op_id, seq),
+        )
+
+
+def add_quarantined_bytes(db: Database, op_id: str, size: int) -> None:
+    """Accumulate the size of files confirmed into quarantine."""
+    with db.transaction() as connection:
+        connection.execute(
+            "UPDATE quarantine_ops SET quarantined_bytes = quarantined_bytes + ? "
+            "WHERE op_id = ?",
+            (size, op_id),
+        )
