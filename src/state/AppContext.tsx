@@ -12,7 +12,9 @@ type AppContextValue = {
   startScan: (config: ScanConfig) => void;
   cancelScan: () => void;
   pickFolder: () => Promise<string | null>;
-  quarantineSelected: () => void;
+  requestQuarantineConfirm: () => void;
+  confirmQuarantine: () => void;
+  cancelQuarantineConfirm: () => void;
   restore: (id: string) => void;
 };
 
@@ -94,7 +96,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "scan/cancel", at: new Date().toISOString() });
     },
     pickFolder: () => engine.pickFolder(),
-    quarantineSelected: () => dispatch({ type: "quarantine/selected", at: new Date().toISOString() }),
+    requestQuarantineConfirm: () => dispatch({ type: "quarantine/request-confirm" }),
+    confirmQuarantine: () => dispatch({ type: "quarantine/selected", at: new Date().toISOString() }),
+    cancelQuarantineConfirm: () => dispatch({ type: "quarantine/cancel-confirm" }),
     restore: (id) => dispatch({ type: "quarantine/restore", id, at: new Date().toISOString() }),
   };
 
