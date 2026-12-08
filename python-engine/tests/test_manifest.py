@@ -6,6 +6,7 @@ from database.manifest import (
     add_quarantined_bytes,
     assign_destination,
     begin_operation,
+    list_operations,
     operation_rows,
     set_file_state,
     set_operation_state,
@@ -47,6 +48,20 @@ def test_operation_state_and_rows(cache):
     assert status == "complete"
     assert [row[0] for row in rows] == [0, 1]
     assert rows[0][5] == "pending"
+
+
+def test_list_operations_reports_recent_history(cache):
+    op_id = begin_operation(cache, [("/photos/a.jpg", 10, "sha-a")])
+    set_file_state(cache, op_id, 0, "moved")
+    set_operation_state(cache, op_id, "complete")
+    entries = list_operations(cache)
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry[0] == op_id
+    assert entry[1] == "complete"  # status
+    assert entry[4] == 0  # quarantined_bytes is not set here
+    assert entry[5] == 1  # files
+    assert entry[6] == 1  # moved
 
 
 def test_begin_operation_records_pending_files(cache):

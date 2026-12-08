@@ -91,3 +91,18 @@ def operation_rows(db: Database, op_id: str) -> list[tuple[int, str, str, int, s
             (op_id,),
         ).fetchall()
     return [tuple(row) for row in rows]
+
+
+def list_operations(db: Database, *, limit: int = 20) -> list[tuple]:
+    """Return operation summaries newest first for the activity history."""
+    with db.read() as connection:
+        rows = connection.execute(
+            "SELECT o.op_id, o.status, o.created_ns, o.message, o.quarantined_bytes, "
+            "COUNT(f.op_id) AS files, "
+            "SUM(CASE WHEN f.state = 'moved' THEN 1 ELSE 0 END) AS moved "
+            "FROM quarantine_ops o "
+            "LEFT JOIN quarantine_op_files f ON f.op_id = o.op_id "
+            "GROUP BY o.op_id ORDER BY o.created_ns DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [tuple(row) for row in rows]
