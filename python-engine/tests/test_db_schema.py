@@ -40,8 +40,9 @@ def test_scan_and_quarantine_tables_exist(connection):
     assert {
         "scan_history", "idx_scan_root",
         "quarantine_history", "idx_quarantine_path", "idx_quarantine_restored",
+        "quarantine_ops", "quarantine_op_files", "idx_quarantine_op_files_state",
     } <= objects
 
 
 def test_schema_version_tracks_migration_count():
-    assert SCHEMA_VERSION == len(MIGRATIONS) == 3
+    assert SCHEMA_VERSION == len(MIGRATIONS) == 4

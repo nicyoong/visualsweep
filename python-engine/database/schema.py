@@ -77,10 +77,47 @@ def _create_quarantine_history(connection: sqlite3.Connection) -> None:
         )
 
 
+def _create_quarantine_manifest(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS quarantine_ops (
+            op_id TEXT PRIMARY KEY,
+            created_ns INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK (
+                status IN ('running', 'complete', 'interrupted', 'abandoned')
+            ),
+            quarantined_bytes INTEGER NOT NULL DEFAULT 0 CHECK (quarantined_bytes >= 0),
+            message TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS quarantine_op_files (
+            op_id TEXT NOT NULL REFERENCES quarantine_ops(op_id) ON DELETE CASCADE,
+            seq INTEGER NOT NULL CHECK (seq >= 0),
+            original_path TEXT NOT NULL,
+            quarantine_path TEXT NOT NULL DEFAULT '',
+            file_size INTEGER NOT NULL DEFAULT 0 CHECK (file_size >= 0),
+            sha256 TEXT NOT NULL DEFAULT '',
+            state TEXT NOT NULL CHECK (
+                state IN ('pending', 'copying', 'verifying', 'moved', 'failed', 'restored', 'abandoned')
+            ),
+            PRIMARY KEY (op_id, seq)
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_quarantine_op_files_state "
+        "ON quarantine_op_files (state)"
+    )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     _create_images,
     _create_scan_history,
     _create_quarantine_history,
+    _create_quarantine_manifest,
 )
 SCHEMA_VERSION = len(MIGRATIONS)
 
