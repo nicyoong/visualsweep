@@ -6,7 +6,9 @@ from database.manifest import (
     add_quarantined_bytes,
     assign_destination,
     begin_operation,
+    operation_rows,
     set_file_state,
+    set_operation_state,
 )
 
 
@@ -32,6 +34,19 @@ def test_state_transitions_and_byte_accumulation(cache):
         ).fetchone()[0]
     assert tuple(row) == ("/quarantine/a.jpg", "copying")
     assert total == 10
+
+
+def test_operation_state_and_rows(cache):
+    op_id = begin_operation(cache, [("/photos/a.jpg", 10, "sha-a"), ("/photos/b.jpg", 20, "sha-b")])
+    set_operation_state(cache, op_id, "complete")
+    rows = operation_rows(cache, op_id)
+    with cache.read() as connection:
+        status = connection.execute(
+            "SELECT status FROM quarantine_ops WHERE op_id = ?", (op_id,)
+        ).fetchone()[0]
+    assert status == "complete"
+    assert [row[0] for row in rows] == [0, 1]
+    assert rows[0][5] == "pending"
 
 
 def test_begin_operation_records_pending_files(cache):

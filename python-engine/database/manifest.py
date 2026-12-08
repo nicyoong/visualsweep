@@ -71,3 +71,23 @@ def add_quarantined_bytes(db: Database, op_id: str, size: int) -> None:
             "WHERE op_id = ?",
             (size, op_id),
         )
+
+
+def set_operation_state(db: Database, op_id: str, status: str, message: str = "") -> None:
+    """Mark the whole operation complete, interrupted or abandoned."""
+    with db.transaction() as connection:
+        connection.execute(
+            "UPDATE quarantine_ops SET status = ?, message = ? WHERE op_id = ?",
+            (status, message, op_id),
+        )
+
+
+def operation_rows(db: Database, op_id: str) -> list[tuple[int, str, str, int, str, str]]:
+    """Return the manifest file rows for one operation ordered by sequence."""
+    with db.read() as connection:
+        rows = connection.execute(
+            "SELECT seq, original_path, quarantine_path, file_size, sha256, state "
+            "FROM quarantine_op_files WHERE op_id = ? ORDER BY seq",
+            (op_id,),
+        ).fetchall()
+    return [tuple(row) for row in rows]
