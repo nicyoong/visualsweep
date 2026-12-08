@@ -97,7 +97,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     pickFolder: () => engine.pickFolder(),
     requestQuarantineConfirm: () => dispatch({ type: "quarantine/request-confirm" }),
-    confirmQuarantine: () => dispatch({ type: "quarantine/selected", at: new Date().toISOString() }),
+    confirmQuarantine: () => {
+      const paths = (state.pending ?? []).map((image) => image.path);
+      if (paths.length === 0) return;
+      if (engine.available) {
+        void engine.quarantineFiles(paths).then((result) => {
+          dispatch({ type: "quarantine/selected", at: new Date().toISOString() });
+          if (result?.failed && (result.failed as unknown[]).length > 0) {
+            dispatch({ type: "scan/error", message: `${(result.failed as unknown[]).length} files could not be quarantined` });
+          }
+        });
+        return;
+      }
+      dispatch({ type: "quarantine/selected", at: new Date().toISOString() });
+    },
     cancelQuarantineConfirm: () => dispatch({ type: "quarantine/cancel-confirm" }),
     restore: (id) => dispatch({ type: "quarantine/restore", id, at: new Date().toISOString() }),
   };

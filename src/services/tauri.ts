@@ -64,6 +64,24 @@ export const engine = {
     return await invoke("duplicate_groups", { mode, threshold });
   },
 
+  /** Move explicitly selected photos into the application managed quarantine. */
+  async quarantineFiles(paths: string[]): Promise<Record<string, unknown> | null> {
+    if (!this.available) return null;
+    return await invoke<Record<string, unknown>>("quarantine_files", { paths });
+  },
+
+  /** Move a quarantined operation's files back to their recorded originals. */
+  async restoreOperation(opId: string): Promise<Record<string, unknown> | null> {
+    if (!this.available) return null;
+    return await invoke<Record<string, unknown>>("restore_operation", { opId });
+  },
+
+  /** Report the recorded quarantine operation history. */
+  async quarantineHistory(limit = 20): Promise<Record<string, unknown> | null> {
+    if (!this.available) return null;
+    return await invoke<Record<string, unknown>>("quarantine_history", { limit });
+  },
+
   /** Generate application managed thumbnails and report each safe result path. */
   async generateThumbnails(paths: string[], size: number, workers = 4): Promise<ThumbnailResult[]> {
     if (!this.available) return [];

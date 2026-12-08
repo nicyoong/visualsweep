@@ -54,6 +54,28 @@ describe("engine bridge forwarding inside the Tauri runtime", () => {
   });
 });
 
+describe("engine bridge quarantine calls outside the Tauri runtime", () => {
+  it("resolves to null without touching the filesystem", async () => {
+    vi.mocked(isTauri).mockReturnValue(false);
+    await expect(engine.quarantineFiles(["C:/a.jpg"])).resolves.toBeNull();
+    await expect(engine.restoreOperation("op-1")).resolves.toBeNull();
+    await expect(engine.quarantineHistory(5)).resolves.toBeNull();
+  });
+});
+
+describe("engine bridge quarantine calls inside the Tauri runtime", () => {
+  it("forwards quarantine, restore and history to the matching commands", async () => {
+    vi.mocked(isTauri).mockReturnValue(true);
+    vi.mocked(invoke).mockResolvedValue({} as never);
+    await engine.quarantineFiles(["C:/a.jpg", "C:/b.jpg"]);
+    expect(invoke).toHaveBeenLastCalledWith("quarantine_files", { paths: ["C:/a.jpg", "C:/b.jpg"] });
+    await engine.restoreOperation("op-1");
+    expect(invoke).toHaveBeenLastCalledWith("restore_operation", { opId: "op-1" });
+    await engine.quarantineHistory(5);
+    expect(invoke).toHaveBeenLastCalledWith("quarantine_history", { limit: 5 });
+  });
+});
+
 describe("engine bridge thumbnail call outside the Tauri runtime", () => {
   it("returns an empty thumbnail list instead of touching the filesystem", async () => {
     vi.mocked(isTauri).mockReturnValue(false);
