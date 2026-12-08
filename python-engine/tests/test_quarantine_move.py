@@ -4,7 +4,13 @@ import hashlib
 import pytest
 
 from database.connection import Database
-from quarantine.move import plan_move, sha256_file, unique_destination
+from quarantine.move import (
+    QuarantineError,
+    copy_verified,
+    plan_move,
+    sha256_file,
+    unique_destination,
+)
 
 
 def test_sha256_file_reports_known_digest(tmp_path):
@@ -21,6 +27,20 @@ def test_unique_destination_never_overwrites(tmp_path):
     assert (first.name, second.name, third.name) == (
         "photo.jpg", "photo (2).jpg", "photo (3).jpg"
     )
+
+
+def test_copy_verified_moves_bytes_and_rejects_a_corrupt_copy(tmp_path):
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(b"original-bytes")
+    destination = tmp_path / "q" / "photo.jpg"
+    expected = sha256_file(source)
+    copy_verified(source, destination, expected)
+    assert destination.read_bytes() == b"original-bytes"
+
+    broken = destination.with_name(destination.name + " (2)")
+    with pytest.raises(QuarantineError):
+        copy_verified(source, broken, "0" * 64)
+    assert not broken.exists()
 
 
 def test_plan_move_reserves_a_same_batch_collision(tmp_path):

@@ -66,6 +66,27 @@ def is_regular_non_symlink(path: Path) -> bool:
     return not path.is_symlink() and path.is_file()
 
 
+def copy_verified(source: Path, destination: Path, expected_sha256: str) -> None:
+    """Copy ``source`` to ``destination`` and verify the bytes before success.
+
+    The copy is written to a temporary name in the destination folder so a
+    partial or interrupted copy can be told apart from a complete one. Only
+    when the full digest matches is the temporary file renamed into place.
+    """
+    import shutil
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staging = destination.with_name(destination.name + ".partial")
+    try:
+        shutil.copy2(source, staging, follow_symlinks=False)
+        if sha256_file(staging) != expected_sha256 or staging.stat().st_size != source.stat().st_size:
+            staging.unlink(missing_ok=True)
+            raise QuarantineError(f"integrity check failed for {destination.name}")
+        staging.replace(destination)
+    finally:
+        staging.unlink(missing_ok=True)
+
+
 @dataclass(frozen=True)
 class PlannedFile:
     """A validated source file paired with its safe quarantine destination."""
