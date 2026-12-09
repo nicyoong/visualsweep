@@ -8,7 +8,7 @@ from .move import (
     resume_operation,
     run_operation,
 )
-from .restore import RestoreReport, restore_operation
+from .restore import RestoreReport, restore_file, restore_operation
 
 __all__ = [
     "PlannedFile",
@@ -19,5 +19,6 @@ __all__ = [
     "quarantine_batch",
     "resume_operation",
     "restore_operation",
+    "restore_file",
     "run_operation",
 ]

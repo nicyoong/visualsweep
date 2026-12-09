@@ -41,6 +41,19 @@ def restore_operation(db: Database, op_id: str, quarantine_root: Path) -> Restor
     return report
 
 
+def restore_file(db: Database, op_id: str, seq: int, quarantine_root: Path) -> bool:
+    """Restore a single quarantined file by its sequence number.
+
+    Returns True when the file was restored. False is returned, and the row
+    is left untouched, when it is not in the moved state or when the original
+    path was re-occupied since the move (the never-overwrite guarantee).
+    """
+    rows = [row for row in operation_rows(db, op_id)
+            if row[0] == seq and row[5] == "moved"]
+    report = _restore(db, op_id, rows)
+    return report.restored == 1 and not report.failed
+
+
 def _restore(db: Database, op_id: str, rows: list[tuple]) -> RestoreReport:
     failed: list[str] = []
     restored = 0
