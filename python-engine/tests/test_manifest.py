@@ -6,6 +6,7 @@ from database.manifest import (
     add_quarantined_bytes,
     assign_destination,
     begin_operation,
+    held_files,
     list_operations,
     operation_rows,
     set_file_state,
@@ -82,3 +83,14 @@ def test_begin_operation_records_pending_files(cache):
         ("/photos/a.jpg", 10, "sha-a", "pending"),
         ("/photos/b.jpg", 20, "sha-b", "pending"),
     ]
+
+
+def test_held_files_lists_only_moved_rows(cache):
+    op_id = begin_operation(cache, [("/photos/a.jpg", 10, "sha-a")])
+    assign_destination(cache, op_id, 0, "/quarantine/a.jpg")
+    set_file_state(cache, op_id, 0, "moved")
+    held = held_files(cache)
+    assert [row[0] for row in held] == [op_id]
+    assert held[0][2] == "/photos/a.jpg"  # original path is recorded
+    set_file_state(cache, op_id, 0, "restored")
+    assert held_files(cache) == []

@@ -1,5 +1,6 @@
 """SQLite cache layer for VisualSweep."""
 from .connection import Database, DatabaseCorruptionError
+from .manifest import held_files, list_operations  # noqa: F401
 from .quarantine import QuarantineRecord, list_quarantine, mark_restored, record_quarantine
 from .records import (
     ImageRecord,
@@ -24,6 +25,7 @@ __all__ = [
     "add_images",
     "finish_scan",
     "get_image",
+    "held_files",
     "list_quarantine",
     "list_scans",
     "lookup_cache",

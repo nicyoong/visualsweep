@@ -93,6 +93,22 @@ def operation_rows(db: Database, op_id: str) -> list[tuple[int, str, str, int, s
     return [tuple(row) for row in rows]
 
 
+def held_files(db: Database) -> list[tuple[str, str, str, int, str, int]]:
+    """Return every file currently held in quarantine across all operations.
+
+    A held file is a manifest row still in the ``moved`` state, so the list is
+    the durable source of truth for the Quarantine page and survives the app
+    closing. Each row carries its op id and sequence so it can be restored by
+    one later. Columns: op_id, seq, original_path, quarantine_path, size, digest.
+    """
+    with db.read() as connection:
+        rows = connection.execute(
+            "SELECT op_id, seq, original_path, quarantine_path, file_size, sha256 "
+            "FROM quarantine_op_files WHERE state = 'moved' ORDER BY seq"
+        ).fetchall()
+    return [tuple(row) for row in rows]
+
+
 def list_operations(db: Database, *, limit: int = 20) -> list[tuple]:
     """Return operation summaries newest first for the activity history."""
     with db.read() as connection:
