@@ -9,6 +9,7 @@ SECTIONS = (
     "## Operation states",
     "## Resume an interrupted batch",
     "## Restore",
+    "## Moving existing held files between locations",
     "## If the manifest is missing or damaged",
 )
 
@@ -21,3 +22,6 @@ def test_recovery_documents_guarantees_and_procedures():
     assert "never deleted" in text
     assert "resume_operation" in text
     assert "restore_operation" in text
+    assert "restore_file" in text
+    assert "held_files" in text
+    assert "Pictures/VisualSweep Quarantine" in text
