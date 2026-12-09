@@ -1,6 +1,6 @@
 # VisualSweep QA test report
 
-Generated: 2026-12-06T03:59:18+08:00
+Generated: 2026-12-10T07:44:08+08:00
 
 All fixtures are generated locally with Pillow. No photographs are downloaded.
 
@@ -8,14 +8,14 @@ All fixtures are generated locally with Pillow. No photographs are downloaded.
 
 | Outcome | Count |
 | --- | ---: |
-| passed | 187 |
+| passed | 231 |
 | failed | 0 |
 | skipped | 0 |
 | xfailed | 0 |
 | xpassed | 0 |
 | error | 0 |
 
-Total collected: 189
+Total collected: 233
 
 ## Scenario coverage
 
@@ -93,6 +93,11 @@ Total collected: 189
 | cross-cutting | test_generated_directories_are_ignored | passed |
 | cross-cutting | test_engine_packages_exist | passed |
 | cross-cutting | test_lockfile_pins_tauri_dependencies | passed |
+| cross-cutting | test_state_transitions_and_byte_accumulation | passed |
+| cross-cutting | test_operation_state_and_rows | passed |
+| cross-cutting | test_list_operations_reports_recent_history | passed |
+| cross-cutting | test_begin_operation_records_pending_files | passed |
+| cross-cutting | test_held_files_lists_only_moved_rows | passed |
 | cross-cutting | test_corrupt_image_cannot_be_signed | passed |
 | cross-cutting | test_unsupported_file_keeps_its_payload | passed |
 | 07-corrupted-image-files | test_corrupt_image_is_counted_as_failure_and_not_cached | passed |
@@ -142,6 +147,27 @@ Total collected: 189
 | cross-cutting | test_write_report_includes_all_sections | not-run |
 | 16-concurrent-processing | test_scan_throughput_is_measured | passed |
 | 14-duplicate-grouping-accuracy | test_detection_throughput_is_measured | passed |
+| cross-cutting | test_batch_moves_every_file_and_reports_bytes | passed |
+| cross-cutting | test_batch_keeps_the_original_when_a_file_fails | passed |
+| cross-cutting | test_interrupted_operation_is_resumable | passed |
+| cross-cutting | test_batch_uses_the_pictures_quarantine_root | passed |
+| cross-cutting | test_recovery_documents_guarantees_and_procedures | passed |
+| cross-cutting | test_default_root_is_the_pictures_subfolder | passed |
+| cross-cutting | test_env_override_pins_the_location | passed |
+| cross-cutting | test_pictures_folder_created_when_missing | passed |
+| cross-cutting | test_sha256_file_reports_known_digest | passed |
+| cross-cutting | test_unique_destination_never_overwrites | passed |
+| cross-cutting | test_copy_verified_moves_bytes_and_rejects_a_corrupt_copy | passed |
+| cross-cutting | test_transfer_one_releases_source_and_marks_moved | passed |
+| cross-cutting | test_release_source_refuses_when_digest_mismatch | passed |
+| cross-cutting | test_transfer_one_refuses_to_overwrite_existing_destination | passed |
+| cross-cutting | test_transfer_one_resumes_an_interrupted_cross_volume_copy | passed |
+| cross-cutting | test_plan_move_reserves_a_same_batch_collision | passed |
+| cross-cutting | test_plan_move_reserves_colliding_names_and_rejects_missing | passed |
+| cross-cutting | test_public_api_is_exported | passed |
+| cross-cutting | test_restore_returns_files_to_their_original_paths | passed |
+| cross-cutting | test_restore_refuses_to_overwrite_and_rejects_a_corrupt_copy | passed |
+| cross-cutting | test_restore_file_restores_one_row_and_reports_the_result | passed |
 | cross-cutting | test_manifest_declares_required_packages | passed |
 | cross-cutting | test_records_outside_the_last_scan_root_are_excluded | passed |
 | cross-cutting | test_nested_files_follow_the_subfolder_setting | passed |
@@ -185,6 +211,11 @@ Total collected: 189
 | cross-cutting | test_decode_request_reads_fields_and_defaults_params | passed |
 | cross-cutting | test_encode_response_round_trips_success_and_failure | passed |
 | cross-cutting | test_encode_response_is_a_single_line | passed |
+| cross-cutting | test_quarantine_handler_moves_files_and_reports | passed |
+| cross-cutting | test_quarantine_handler_reports_a_rejected_batch | passed |
+| cross-cutting | test_quarantine_list_reports_held_files_and_root | passed |
+| cross-cutting | test_restore_single_file_by_seq | passed |
+| cross-cutting | test_restore_handler_returns_files_and_history_reports | passed |
 | cross-cutting | test_begin_scan_reports_started_then_completed | passed |
 | cross-cutting | test_cancel_marks_scan_cancelled | passed |
 | cross-cutting | test_scan_state_is_none_when_idle | passed |
@@ -195,7 +226,12 @@ Total collected: 189
 | cross-cutting | test_dispatch_routes_start_and_status | passed |
 | cross-cutting | test_dispatch_reports_unknown_command | passed |
 | cross-cutting | test_dispatch_rejects_invalid_root | passed |
+| cross-cutting | test_worker_count_falls_back_to_the_default_for_bad_values | passed |
+| cross-cutting | test_batch_size_scales_with_the_worker_count | passed |
+| cross-cutting | test_start_forwards_the_requested_worker_count | passed |
 | cross-cutting | test_errors_handler_returns_recorded_failures | passed |
+| cross-cutting | test_thumbnails_command_generates_into_a_managed_dir | passed |
+| cross-cutting | test_thumbnails_command_accepts_dict_entries_and_drops_invalid_ones | passed |
 | cross-cutting | test_support_directories_exist | passed |
 | cross-cutting | test_placeholder_modules_exist | passed |
 | cross-cutting | test_scratch_fixtures_are_ignored_by_git | passed |
@@ -210,6 +246,14 @@ Total collected: 189
 | cross-cutting | test_cargo_manifest_declares_the_shell_plugin | passed |
 | cross-cutting | test_cargo_manifest_declares_the_dialog_plugin | passed |
 | cross-cutting | test_windows_test_harness_declares_common_controls | passed |
+| cross-cutting | test_generates_jpeg_from_all_supported_formats | passed |
+| cross-cutting | test_wide_image_keeps_its_aspect_ratio | passed |
+| cross-cutting | test_exif_orientation_is_corrected_before_sizing | passed |
+| cross-cutting | test_unchanged_source_is_not_regenerated | passed |
+| cross-cutting | test_missing_source_reports_missing_without_crashing | passed |
+| cross-cutting | test_corrupt_source_reports_corrupt_without_crashing | passed |
+| cross-cutting | test_keys_are_content_addressed | passed |
+| cross-cutting | test_many_items_generate_in_parallel | passed |
 
 ## Measurements
 
@@ -223,8 +267,8 @@ Memory figures are Python level tracemalloc peaks; native Pillow buffers are not
 | detection_f1 | 1.0000 | ratio | labeled fixture |
 | detection_peak_memory | 1.9493 | MiB | 5000 records, tracemalloc peak |
 | image_signature_peak_memory | 0.0642 | MiB | 1500x1500 RGB image, tracemalloc peak |
-| scan_throughput | 1,029.3 | images/s | 48 generated images, 4 workers |
-| detection_throughput | 4,006.2 | records/s | 2000 synthetic records |
+| scan_throughput | 801.5015 | images/s | 48 generated images, 4 workers |
+| detection_throughput | 5,187.0 | records/s | 2000 synthetic records |
 
 ## Known gaps
 
