@@ -42,6 +42,8 @@ pub fn run() {
             commands::generate_thumbnails,
             commands::quarantine_files,
             commands::restore_operation,
+            commands::restore_quarantine_file,
+            commands::quarantine_list,
             commands::quarantine_history
         ]);
 

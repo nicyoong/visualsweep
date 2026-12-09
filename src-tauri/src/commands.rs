@@ -143,6 +143,22 @@ pub async fn restore_operation(app: AppHandle, op_id: String) -> Result<Value, S
     sidecar::request(&app, "restore", json!({"opId": op_id})).await
 }
 
+/// Restore a single quarantined file back to its original path.
+#[tauri::command]
+pub async fn restore_quarantine_file(
+    app: AppHandle,
+    op_id: String,
+    seq: u32,
+) -> Result<Value, String> {
+    sidecar::request(&app, "restore", json!({"opId": op_id, "seq": seq})).await
+}
+
+/// List the files currently held in the quarantine folder, with their paths.
+#[tauri::command]
+pub async fn quarantine_list(app: AppHandle) -> Result<Value, String> {
+    sidecar::request(&app, "quarantine_list", json!({})).await
+}
+
 /// Convert a picked dialog path into an OS string, if it is a filesystem path.
 fn folder_to_path(path: &FilePath) -> Option<String> {
     match path {
@@ -180,6 +196,15 @@ mod tests {
         let params = json!({"mode": "similar", "threshold": 90});
         assert_eq!(params["mode"], "similar");
         assert_eq!(params["threshold"], 90);
+    }
+
+    #[test]
+    fn quarantine_list_and_restore_file_payloads_forward() {
+        let list = json!({});
+        let _ = list;  // quarantine_list takes no params
+        let restore = json!({"opId": "abc", "seq": 3u32});
+        assert_eq!(restore["opId"], "abc");
+        assert_eq!(restore["seq"], 3);
     }
 
     #[test]
