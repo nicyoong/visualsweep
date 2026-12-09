@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { appReducer, initialState } from "./appStore";
-import type { DuplicateGroup } from "@/types";
+import type { DuplicateGroup, QuarantineItem } from "@/types";
+
+describe("quarantine load replaces the held list", () => {
+  it("swaps in the engine held files and clears the previous list", () => {
+    const held: QuarantineItem[] = [
+      { id: "quarantine-op1-0", name: "a.jpg", originalPath: "C:/P/a.jpg", quarantinePath: "C:/Q/a.jpg", sizeBytes: 10, at: "2026-01-01T00:00:00Z" },
+    ];
+    const next = appReducer(initialState, { type: "quarantine/load", items: held, at: "2026-01-01T00:00:00Z" });
+    expect(next.quarantine).toEqual(held);
+  });
+});
 
 describe("app store settings and selection", () => {
   it("updates settings without losing other values", () => {

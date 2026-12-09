@@ -36,6 +36,7 @@ export type AppAction =
   | { type: "quarantine/request-confirm" }
   | { type: "quarantine/selected"; at: string }
   | { type: "quarantine/cancel-confirm" }
+  | { type: "quarantine/load"; items: QuarantineItem[]; at: string }
   | { type: "quarantine/restore"; id: string; at: string };
 
 export const initialState: AppState = {
@@ -158,6 +159,9 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
     case "quarantine/cancel-confirm": {
       return { ...state, pending: null };
+    }
+    case "quarantine/load": {
+      return { ...state, quarantine: action.items };
     }
     case "quarantine/selected": {
       const selected = new Set(state.pending ? state.pending.map((image) => image.id) : state.selected);

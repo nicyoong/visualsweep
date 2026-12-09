@@ -8,7 +8,7 @@ import { formatBytes, formatDate } from "@/lib/format";
 import { useApp } from "@/state/AppContext";
 
 export function QuarantinePage() {
-  const { state, restore } = useApp();
+  const { state, restoreFile, restoreAll } = useApp();
   const total = state.quarantine.reduce((sum, item) => sum + item.sizeBytes, 0);
 
   return (
@@ -20,7 +20,7 @@ export function QuarantinePage() {
           <Button
             variant="outline"
             disabled={state.quarantine.length === 0}
-            onClick={() => state.quarantine.forEach((item) => restore(item.id))}
+            onClick={() => void restoreAll()}
           >
             <RotateCcw className="h-3.5 w-3.5" />Restore all
           </Button>
@@ -59,7 +59,7 @@ export function QuarantinePage() {
                 <p className="text-xs">{formatBytes(item.sizeBytes)}</p>
                 <p className="text-[11px] text-muted-foreground">{formatDate(item.at)}</p>
               </div>
-              <Button variant="secondary" size="sm" onClick={() => restore(item.id)}>
+              <Button variant="secondary" size="sm" onClick={() => void restoreFile(item.id)}>
                 <RotateCcw className="h-3 w-3" />Restore
               </Button>
             </Card>
