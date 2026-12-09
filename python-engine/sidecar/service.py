@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from database import Database
-from database.manifest import list_operations
+from database.manifest import held_files, list_operations
 from database.records import COLUMNS, ImageRecord
 from detection import DetectionConfig, find_exact_duplicates, find_visual_duplicates
 from pathlib import Path
@@ -61,6 +61,7 @@ class EngineService:
             "thumbnails": self.handle_thumbnails,
             "quarantine": self.handle_quarantine,
             "restore": self.handle_restore,
+            "quarantine_list": self.handle_quarantine_list,
             "history": self.handle_history,
         }.get(request.command)
         if handler is None:
@@ -145,10 +146,25 @@ class EngineService:
         if not op_id:
             emit(fail(request.id, "error", "restore_missing_id", "no operation id supplied"))
             return
-        report = restore_operation(self._db, op_id, self._quarantine_root())
+        seq = request.params.get("seq")
+        root = self._quarantine_root()
+        if seq is not None:
+            from quarantine.restore import restore_file
+            restored = restore_file(self._db, op_id, int(seq), root)
+            emit(ok(request.id, EVENT_RESULT, {"opId": op_id, "restored": int(restored),
+                                               "failed": [] if restored else [f"seq {seq}"],
+                                               "seq": int(seq)}))
+            return
+        report = restore_operation(self._db, op_id, root)
         payload = {"opId": report.op_id, "restored": report.restored,
                    "failed": report.failed, "bytes": report.freed_bytes}
         emit(ok(request.id, EVENT_RESULT, payload))
+
+    def handle_quarantine_list(self, request, emit: Emit) -> None:
+        from quarantine.location import quarantine_root as pictures_root
+        items = [{"opId": row[0], "seq": int(row[1]), "originalPath": row[2],
+                  "quarantinePath": row[3], "size": row[4]} for row in held_files(self._db)]
+        emit(ok(request.id, EVENT_RESULT, {"items": items, "quarantineRoot": str(pictures_root())}))
 
     def handle_history(self, request, emit: Emit) -> None:
         entries = list_operations(self._db, limit=int(request.params.get("limit", 20)))
