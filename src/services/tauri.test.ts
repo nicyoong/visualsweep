@@ -60,6 +60,8 @@ describe("engine bridge quarantine calls outside the Tauri runtime", () => {
     await expect(engine.quarantineFiles(["C:/a.jpg"])).resolves.toBeNull();
     await expect(engine.restoreOperation("op-1")).resolves.toBeNull();
     await expect(engine.quarantineHistory(5)).resolves.toBeNull();
+    await expect(engine.restoreQuarantineFile("op-1", 2)).resolves.toBeNull();
+    await expect(engine.quarantineList()).resolves.toBeNull();
   });
 });
 
@@ -73,6 +75,12 @@ describe("engine bridge quarantine calls inside the Tauri runtime", () => {
     expect(invoke).toHaveBeenLastCalledWith("restore_operation", { opId: "op-1" });
     await engine.quarantineHistory(5);
     expect(invoke).toHaveBeenLastCalledWith("quarantine_history", { limit: 5 });
+    await engine.restoreQuarantineFile("op-1", 2);
+    expect(invoke).toHaveBeenLastCalledWith("restore_quarantine_file", { opId: "op-1", seq: 2 });
+    vi.mocked(invoke).mockResolvedValue({ items: [], quarantineRoot: "C:/Pics/VisualSweep Quarantine" } as never);
+    const got = await engine.quarantineList();
+    expect(invoke).toHaveBeenLastCalledWith("quarantine_list");
+    expect(got?.items).toEqual([]);
   });
 });
 
