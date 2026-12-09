@@ -1,4 +1,5 @@
 """Safe quarantine and restore for VisualSweep."""
+from .location import SUBFOLDER, pictures_folder, quarantine_root
 from .move import (
     PlannedFile,
     QuarantineError,
@@ -11,6 +12,7 @@ from .move import (
 from .restore import RestoreReport, restore_file, restore_operation
 
 __all__ = [
+    "SUBFOLDER",
     "PlannedFile",
     "QuarantineError",
     "QuarantineReport",
@@ -21,4 +23,6 @@ __all__ = [
     "restore_operation",
     "restore_file",
     "run_operation",
+    "pictures_folder",
+    "quarantine_root",
 ]

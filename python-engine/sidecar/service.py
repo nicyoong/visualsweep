@@ -12,6 +12,7 @@ from database.records import COLUMNS, ImageRecord
 from detection import DetectionConfig, find_exact_duplicates, find_visual_duplicates
 from pathlib import Path
 from quarantine import QuarantineError, quarantine_batch, restore_operation
+from quarantine.location import quarantine_root as _pictures_quarantine_root
 from scanner.engine import scan_directory
 from scanner.models import ScanProgress
 from sidecar import EVENT_CANCELLED, EVENT_COMPLETED, EVENT_PROGRESS, EVENT_RESULT, EVENT_STARTED, fail, ok
@@ -156,7 +157,7 @@ class EngineService:
         emit(ok(request.id, EVENT_RESULT, {"operations": serialized}))
 
     def _quarantine_root(self) -> Path:
-        return self._db.path.parent / "quarantine"
+        return _pictures_quarantine_root()
 
     @staticmethod
     def _thumbnail_item(entry, size: int) -> ThumbnailItem | None:

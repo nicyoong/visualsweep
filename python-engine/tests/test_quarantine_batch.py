@@ -1,6 +1,7 @@
 """Verify the quarantine batch driver and resumable operations."""
 from database.connection import Database
 from database.manifest import set_file_state
+from quarantine.location import quarantine_root
 from quarantine.move import plan_move, quarantine_batch, resume_operation
 import quarantine.move as move_module
 
@@ -43,3 +44,14 @@ def test_interrupted_operation_is_resumable(tmp_path):
         report = resume_operation(db, op_id, tmp_path / "q")
     assert report.moved == 1 and not source.exists()
     assert (tmp_path / "q" / "photo.jpg").read_bytes() == b"original"
+
+
+def test_batch_uses_the_pictures_quarantine_root(tmp_path, monkeypatch):
+    monkeypatch.setenv("VISUALSWEEP_QUARANTINE_DIR", str(tmp_path / "pics"))
+    source = tmp_path / "photo.jpg"
+    source.write_bytes(b"data")
+    root = quarantine_root()
+    assert root == tmp_path / "pics" / "VisualSweep Quarantine"
+    with Database(tmp_path / "cache.db") as db:
+        report = quarantine_batch(db, [source], root)
+    assert report.moved == 1 and (root / "photo.jpg").is_file()
