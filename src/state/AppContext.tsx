@@ -3,7 +3,7 @@ import { mockScanFiles } from "@/lib/mockData";
 import { progressHandled, routeTerminal, terminalError, toGroups } from "@/services/engine";
 import { engine, type UnlistenFn } from "@/services/tauri";
 import { appReducer, emptyState, initialState, type AppAction, type AppState } from "@/state/appStore";
-import type { AppSettings, ScanConfig } from "@/types";
+import type { AppSettings, QuarantineItem, ScanConfig } from "@/types";
 
 type AppContextValue = {
   state: AppState;
@@ -12,7 +12,12 @@ type AppContextValue = {
   startScan: (config: ScanConfig) => void;
   cancelScan: () => void;
   pickFolder: () => Promise<string | null>;
-  quarantineSelected: () => void;
+  requestQuarantineConfirm: () => void;
+  confirmQuarantine: () => void;
+  cancelQuarantineConfirm: () => void;
+  loadQuarantine: () => Promise<void>;
+  restoreFile: (id: string) => Promise<void>;
+  restoreAll: () => Promise<void>;
   restore: (id: string) => void;
 };
 
@@ -61,6 +66,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (engine.available) void loadQuarantine();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const startScan = (config: ScanConfig) => {
     stop();
     lastConfig.current = config;
@@ -80,6 +90,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 120);
   };
 
+  const loadQuarantine = async () => {
+    if (!engine.available) {
+      dispatch({ type: "quarantine/load", items: state.quarantine, at: new Date().toISOString() });
+      return;
+    }
+    const result = await engine.quarantineList();
+    if (!result) return;
+    const items: QuarantineItem[] = result.items.map((item) => ({
+      id: `quarantine-${item.opId}-${item.seq}`,
+      name: item.quarantinePath.split(/[\\/]/).pop() ?? item.quarantinePath,
+      originalPath: item.originalPath,
+      quarantinePath: item.quarantinePath,
+      sizeBytes: item.size,
+      at: new Date().toISOString(),
+    }));
+    dispatch({ type: "quarantine/load", items, at: new Date().toISOString() });
+  };
+
+  const restoreFile = async (id: string) => {
+    if (!engine.available) {
+      dispatch({ type: "quarantine/restore", id, at: new Date().toISOString() });
+      return;
+    }
+    const [opId, seq] = id.replace(/^quarantine-/, "").split("-");
+    await engine.restoreQuarantineFile(opId, Number(seq));
+    await loadQuarantine();
+  };
+
+  const restoreAll = async () => {
+    if (!engine.available) {
+      state.quarantine.forEach((item) => dispatch({ type: "quarantine/restore", id: item.id, at: new Date().toISOString() }));
+      return;
+    }
+    for (const item of state.quarantine) {
+      await restoreFile(item.id);
+    }
+  };
+
   const value: AppContextValue = {
     state,
     dispatch,
@@ -94,7 +142,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "scan/cancel", at: new Date().toISOString() });
     },
     pickFolder: () => engine.pickFolder(),
-    quarantineSelected: () => dispatch({ type: "quarantine/selected", at: new Date().toISOString() }),
+    requestQuarantineConfirm: () => dispatch({ type: "quarantine/request-confirm" }),
+    confirmQuarantine: () => {
+      const paths = (state.pending ?? []).map((image) => image.path);
+      if (paths.length === 0) return;
+      if (engine.available) {
+        void engine.quarantineFiles(paths).then(async (result) => {
+          dispatch({ type: "quarantine/selected", at: new Date().toISOString() });
+          await loadQuarantine();
+          if (result?.failed && (result.failed as unknown[]).length > 0) {
+            dispatch({ type: "scan/error", message: `${(result.failed as unknown[]).length} files could not be quarantined` });
+          }
+        });
+        return;
+      }
+      dispatch({ type: "quarantine/selected", at: new Date().toISOString() });
+    },
+    cancelQuarantineConfirm: () => dispatch({ type: "quarantine/cancel-confirm" }),
+    loadQuarantine,
+    restoreFile,
+    restoreAll,
     restore: (id) => dispatch({ type: "quarantine/restore", id, at: new Date().toISOString() }),
   };
 

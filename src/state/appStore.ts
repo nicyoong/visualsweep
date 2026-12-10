@@ -1,5 +1,5 @@
 import { defaultSettings, mockGroups, mockActivity, mockQuarantine } from "@/lib/mockData";
-import type { AppSettings, DuplicateGroup, DuplicateKind, QuarantineItem, ScanActivity, ScanConfig, ScanStatus } from "@/types";
+import type { AppSettings, DuplicateGroup, DuplicateKind, ImageRecord, QuarantineItem, ScanActivity, ScanConfig, ScanStatus } from "@/types";
 
 export type ScanState = {
   status: ScanStatus;
@@ -18,6 +18,7 @@ export type AppState = {
   quarantine: QuarantineItem[];
   scan: ScanState;
   selected: string[];
+  pending: ImageRecord[] | null;
   error: string | null;
 };
 
@@ -32,7 +33,10 @@ export type AppAction =
   | { type: "groups/apply"; groups: DuplicateGroup[] }
   | { type: "selection/toggle"; id: string }
   | { type: "selection/clear" }
+  | { type: "quarantine/request-confirm" }
   | { type: "quarantine/selected"; at: string }
+  | { type: "quarantine/cancel-confirm" }
+  | { type: "quarantine/load"; items: QuarantineItem[]; at: string }
   | { type: "quarantine/restore"; id: string; at: string };
 
 export const initialState: AppState = {
@@ -42,6 +46,7 @@ export const initialState: AppState = {
   quarantine: mockQuarantine,
   scan: { status: "idle", folder: "", mode: "similar", processed: 0, discovered: 0, current: "", progress: 0 },
   selected: [],
+  pending: null,
   error: null,
 };
 
@@ -53,6 +58,7 @@ export const emptyState: AppState = {
   quarantine: [],
   scan: { status: "idle", folder: "", mode: "similar", processed: 0, discovered: 0, current: "", progress: 0 },
   selected: [],
+  pending: null,
   error: null,
 };
 
@@ -146,8 +152,19 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       };
     case "selection/clear":
       return { ...state, selected: [] };
+    case "quarantine/request-confirm": {
+      const ids = new Set(state.selected);
+      const images = state.groups.flatMap((group) => group.images).filter((image) => ids.has(image.id));
+      return images.length > 0 ? { ...state, pending: images } : state;
+    }
+    case "quarantine/cancel-confirm": {
+      return { ...state, pending: null };
+    }
+    case "quarantine/load": {
+      return { ...state, quarantine: action.items };
+    }
     case "quarantine/selected": {
-      const selected = new Set(state.selected);
+      const selected = new Set(state.pending ? state.pending.map((image) => image.id) : state.selected);
       const moving: QuarantineItem[] = [];
       const groups = state.groups.flatMap((group) => {
         const kept = group.images.filter((image) => {
@@ -172,6 +189,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         groups,
         quarantine: [...moving, ...state.quarantine],
         selected: [],
+        pending: null,
         activity: withActivity(state, {
           id: `activity-${action.at}`,
           label: "Files quarantined",

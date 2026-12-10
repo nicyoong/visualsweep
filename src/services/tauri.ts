@@ -28,6 +28,14 @@ export interface EngineCallbacks {
   onTerminal: (envelope: TerminalEnvelope) => void;
 }
 
+export interface QuarantineHeldItem {
+  opId: string;
+  seq: number;
+  originalPath: string;
+  quarantinePath: string;
+  size: number;
+}
+
 /**
  * The engine bridge. Inside the Tauri app it forwards to the Rust commands;
  * outside it (tests, plain browser) it resolves with empty values so the UI
@@ -62,6 +70,36 @@ export const engine = {
   async duplicateGroups(mode: string, threshold: number): Promise<unknown> {
     if (!this.available) return [];
     return await invoke("duplicate_groups", { mode, threshold });
+  },
+
+  /** Move explicitly selected photos into the application managed quarantine. */
+  async quarantineFiles(paths: string[]): Promise<Record<string, unknown> | null> {
+    if (!this.available) return null;
+    return await invoke<Record<string, unknown>>("quarantine_files", { paths });
+  },
+
+  /** Move a quarantined operation's files back to their recorded originals. */
+  async restoreOperation(opId: string): Promise<Record<string, unknown> | null> {
+    if (!this.available) return null;
+    return await invoke<Record<string, unknown>>("restore_operation", { opId });
+  },
+
+  /** Restore a single quarantined file back to its recorded original path. */
+  async restoreQuarantineFile(opId: string, seq: number): Promise<Record<string, unknown> | null> {
+    if (!this.available) return null;
+    return await invoke<Record<string, unknown>>("restore_quarantine_file", { opId, seq });
+  },
+
+  /** List the files currently held in the quarantine folder. */
+  async quarantineList(): Promise<{ items: QuarantineHeldItem[]; quarantineRoot: string } | null> {
+    if (!this.available) return null;
+    return await invoke<{ items: QuarantineHeldItem[]; quarantineRoot: string }>("quarantine_list");
+  },
+
+  /** Report the recorded quarantine operation history. */
+  async quarantineHistory(limit = 20): Promise<Record<string, unknown> | null> {
+    if (!this.available) return null;
+    return await invoke<Record<string, unknown>>("quarantine_history", { limit });
   },
 
   /** Generate application managed thumbnails and report each safe result path. */

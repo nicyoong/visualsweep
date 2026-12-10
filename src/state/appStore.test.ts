@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { appReducer, initialState } from "./appStore";
-import type { DuplicateGroup } from "@/types";
+import type { DuplicateGroup, QuarantineItem } from "@/types";
+
+describe("quarantine load replaces the held list", () => {
+  it("swaps in the engine held files and clears the previous list", () => {
+    const held: QuarantineItem[] = [
+      { id: "quarantine-op1-0", name: "a.jpg", originalPath: "C:/P/a.jpg", quarantinePath: "C:/Q/a.jpg", sizeBytes: 10, at: "2026-01-01T00:00:00Z" },
+    ];
+    const next = appReducer(initialState, { type: "quarantine/load", items: held, at: "2026-01-01T00:00:00Z" });
+    expect(next.quarantine).toEqual(held);
+  });
+});
 
 describe("app store settings and selection", () => {
   it("updates settings without losing other values", () => {
@@ -92,5 +102,18 @@ describe("safe quarantine workflow", () => {
     expect(state.quarantine.some((item) => item.id === id)).toBe(false);
     expect(state.groups[0].images.some((image) => image.id === "i1")).toBe(true);
     expect(state.activity[0].label).toBe("File restored");
+  });
+
+  it("requires an explicit confirmation before moving files", () => {
+    let state = appReducer(initialState, { type: "selection/toggle", id: "i1" });
+    state = appReducer(state, { type: "quarantine/request-confirm" });
+    expect(state.pending?.map((image) => image.id)).toEqual(["i1"]);
+    expect(state.quarantine).toEqual(initialState.quarantine);
+    state = appReducer(state, { type: "quarantine/cancel-confirm" });
+    expect(state.pending).toBeNull();
+    state = appReducer(state, { type: "quarantine/request-confirm" });
+    state = appReducer(state, { type: "quarantine/selected", at: "2026-11-24T09:14:00Z" });
+    expect(state.pending).toBeNull();
+    expect(state.quarantine.some((item) => item.id === "quarantine-i1")).toBe(true);
   });
 });

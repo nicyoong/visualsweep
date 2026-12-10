@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ListChecks, ShieldCheck } from "lucide-react";
 import { DuplicateImageCard } from "@/components/results/DuplicateImageCard";
 import { ImagePreview } from "@/components/results/ImagePreview";
+import { QuarantineConfirm } from "@/components/quarantine/QuarantineConfirm";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/states";
@@ -11,7 +12,7 @@ import { useApp } from "@/state/AppContext";
 import type { ImageRecord } from "@/types";
 
 export function ResultsPage() {
-  const { state, dispatch, quarantineSelected } = useApp();
+  const { state, dispatch, requestQuarantineConfirm, confirmQuarantine, cancelQuarantineConfirm } = useApp();
   const [preview, setPreview] = useState<ImageRecord | null>(null);
   const images = state.groups.flatMap((group) => group.images);
   const selected = images.filter((image) => state.selected.includes(image.id));
@@ -27,7 +28,7 @@ export function ResultsPage() {
             <Button variant="outline" disabled={selected.length === 0} onClick={() => dispatch({ type: "selection/clear" })}>
               Clear selection
             </Button>
-            <Button variant="destructive" disabled={selected.length === 0} onClick={quarantineSelected}>
+            <Button variant="destructive" disabled={selected.length === 0} onClick={requestQuarantineConfirm}>
               Move {selected.length} to Quarantine
             </Button>
           </>
@@ -83,6 +84,14 @@ export function ResultsPage() {
         </div>
       )}
       <ImagePreview image={preview} onClose={() => setPreview(null)} />
+      {state.pending && (
+        <QuarantineConfirm
+          images={state.pending}
+          quarantinePath={state.settings.quarantinePath}
+          onConfirm={confirmQuarantine}
+          onCancel={cancelQuarantineConfirm}
+        />
+      )}
     </section>
   );
 }
