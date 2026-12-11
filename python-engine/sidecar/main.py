@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import threading
 from collections.abc import Iterable
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from database import Database
 from scanner.warmup import warm_hashing
-from sidecar import decode_request, encode_response
+from sidecar import EVENT_RESULT, decode_request, encode_response, ok
 from sidecar.service import EngineService
 
 
@@ -29,7 +30,12 @@ def run_lines(service: EngineService, lines: Iterable[str], emit) -> None:
     """Dispatch every non blank request line over an explicit iterator."""
     for raw in lines:
         if raw.strip():
-            service.dispatch(decode_request(raw), emit)
+            try:
+                request = decode_request(raw)
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+                emit(ok("malformed", EVENT_RESULT, {"error": f"malformed request: {error}"}))
+                continue
+            service.dispatch(request, emit)
 
 
 def wait_idle(service: EngineService) -> None:
