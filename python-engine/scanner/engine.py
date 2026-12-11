@@ -56,9 +56,12 @@ def scan_directory(
             ]
             records = []
             for future, path in zip(futures, batch):
-                if signal.is_set() and not future.done():
+                # Stop collecting results as soon as the cancel flag is set;
+                # this keeps the found and processed counters consistent with
+                # the number of images actually written to the cache.
+                if signal.is_set():
                     future.cancel()
-                    continue
+                    break
                 result = future.result()
                 if result.outcome == "processed":
                     processed += 1
@@ -69,7 +72,10 @@ def scan_directory(
                 if result.record is not None:
                     records.append(result.record)
                 report(str(path))
-            add_images(db, records)
+            if records:
+                add_images(db, records)
+            if signal.is_set():
+                break
 
     cancelled = signal.is_set()
     finish_scan(db, scan_id, ended_ns=time.time_ns(), images_found=found,
