@@ -9,7 +9,7 @@ use tauri::async_runtime::Sender;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
-use crate::engine::{SIDECAR_NAME, classify_line, spawn_sidecar_args, EngineAction};
+use crate::engine::{SIDECAR_NAME, classify_line, EngineAction};
 
 type Pending = HashMap<String, Sender<Result<Value, String>>>;
 

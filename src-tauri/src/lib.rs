@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod engine;
+pub mod license;
 pub mod protocol;
 pub mod sidecar;
 
@@ -44,7 +45,13 @@ pub fn run() {
             commands::restore_operation,
             commands::restore_quarantine_file,
             commands::quarantine_list,
-            commands::quarantine_history
+            commands::quarantine_history,
+            commands::license_status,
+            commands::license_fingerprint,
+            commands::license_import_offline,
+            commands::license_deactivate,
+            commands::license_verify_key,
+            commands::license_activate
         ]);
 
     let app = builder
