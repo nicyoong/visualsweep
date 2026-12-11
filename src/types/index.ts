@@ -1,7 +1,32 @@
 import type { ThemePreference } from "@/lib/theme";
 
-export const pageNames = ["Dashboard", "Scan", "Results", "Quarantine", "Settings"] as const;
+export const pageNames = ["Dashboard", "Scan", "Results", "Quarantine", "Settings", "License", "About", "Version", "Privacy", "Eula", "Install", "Guide", "Troubleshoot", "Changelog"] as const;
 export type PageName = (typeof pageNames)[number];
+
+export type LicenseStatusKind = "unactivated" | "active" | "grace-expired" | "invalid" | "offline";
+
+export type LicenseStateView = {
+  ok: boolean;
+  status: LicenseStatusKind;
+  key: string | null;
+  fingerprint: string | null;
+  lastValidatedAt: number | null;
+  graceSeconds: number;
+  productName: string;
+};
+
+export type LicenseErrorView = {
+  code: string;
+  message: string;
+  retryable: boolean;
+};
+
+export type ActivateLicenseResult = {
+  ok: boolean;
+  status: LicenseStatusKind;
+  detail: string;
+  error: LicenseErrorView | null;
+};
 
 export type DuplicateKind = "exact" | "similar";
 export type ScanStatus = "idle" | "running" | "complete" | "cancelled";

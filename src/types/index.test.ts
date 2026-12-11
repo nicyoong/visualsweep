@@ -3,7 +3,11 @@ import { pageNames, type AppSettings, type DuplicateGroup } from "./index";
 
 describe("domain types", () => {
   it("lists every navigable page", () => {
-    expect(pageNames).toEqual(["Dashboard", "Scan", "Results", "Quarantine", "Settings"]);
+    expect(pageNames).toEqual([
+      "Dashboard", "Scan", "Results", "Quarantine", "Settings",
+      "License", "About", "Version", "Privacy", "Eula",
+      "Install", "Guide", "Troubleshoot", "Changelog",
+    ]);
   });
 
   it("accepts realistic mock shapes", () => {
