@@ -48,6 +48,14 @@ def process_image(
 ) -> FileResult:
     """Hash one image and reuse a valid cache record when possible."""
     target = Path(path)
+    # Reject symlinks and non regular files; only real images inside the
+    # folder the user selected should be hashed. Wrap in try/except so a
+    # PermissionError on stat does not escape the function.
+    try:
+        if target.is_symlink() or not target.is_file():
+            return FileResult(str(target), None, "failed", "not a regular file")
+    except OSError:
+        pass
     try:
         stat = target.stat()
     except OSError as error:
