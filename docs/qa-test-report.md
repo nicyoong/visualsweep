@@ -1,6 +1,6 @@
 # VisualSweep QA test report
 
-Generated: 2026-12-10T07:44:08+08:00
+Generated: 2026-12-11T11:15:46+08:00
 
 All fixtures are generated locally with Pillow. No photographs are downloaded.
 
@@ -8,14 +8,14 @@ All fixtures are generated locally with Pillow. No photographs are downloaded.
 
 | Outcome | Count |
 | --- | ---: |
-| passed | 231 |
+| passed | 232 |
 | failed | 0 |
-| skipped | 0 |
+| skipped | 3 |
 | xfailed | 0 |
 | xpassed | 0 |
 | error | 0 |
 
-Total collected: 233
+Total collected: 237
 
 ## Scenario coverage
 
@@ -204,6 +204,10 @@ Total collected: 233
 | cross-cutting | test_needs_rescan_tracks_cache_state | passed |
 | cross-cutting | test_warm_hashing_loads_heavy_modules | passed |
 | cross-cutting | test_warm_hashing_runs_a_real_phash_and_is_idempotent | passed |
+| security-symlink-guards | test_discovery_does_not_follow_directory_junctions | skipped |
+| security-symlink-guards | test_process_image_refuses_a_symlink | skipped |
+| security-symlink-guards | test_thumbnail_generation_refuses_a_symlink | skipped |
+| security-symlink-guards | test_run_lines_survives_a_malformed_line | passed |
 | cross-cutting | test_entry_point_dispatches_start_and_status | passed |
 | cross-cutting | test_entry_point_status_reports_no_active_scan | passed |
 | cross-cutting | test_entry_point_ignores_blank_lines | passed |
@@ -265,10 +269,10 @@ Memory figures are Python level tracemalloc peaks; native Pillow buffers are not
 | detection_precision | 1.0000 | ratio | tp=7 fp=0 |
 | detection_recall | 1.0000 | ratio | tp=7 fn=0 |
 | detection_f1 | 1.0000 | ratio | labeled fixture |
-| detection_peak_memory | 1.9493 | MiB | 5000 records, tracemalloc peak |
-| image_signature_peak_memory | 0.0642 | MiB | 1500x1500 RGB image, tracemalloc peak |
-| scan_throughput | 801.5015 | images/s | 48 generated images, 4 workers |
-| detection_throughput | 5,187.0 | records/s | 2000 synthetic records |
+| detection_peak_memory | 1.9497 | MiB | 5000 records, tracemalloc peak |
+| image_signature_peak_memory | 0.0644 | MiB | 1500x1500 RGB image, tracemalloc peak |
+| scan_throughput | 1,181.9 | images/s | 48 generated images, 4 workers |
+| detection_throughput | 3,855.0 | records/s | 2000 synthetic records |
 
 ## Known gaps
 
