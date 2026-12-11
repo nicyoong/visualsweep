@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:sidecar": "py -3.12 python-engine/build_sidecar.py",
-    "stage:sidecar": "node scripts/stage-sidecar.mjs"
+    "stage:sidecar": "node scripts/stage-sidecar.mjs",
+    "release": "npm run build:sidecar && npm run stage:sidecar && npx tauri build",
+    "release:install": "node scripts/release-install.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.5.0",
