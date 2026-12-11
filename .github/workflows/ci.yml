@@ -43,6 +43,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspace: src-tauri
+      - name: Create sidecar stub for tauri-build
+        # tauri-build validates that every externalBin path exists before
+        # compiling. The real sidecar is a 939 MB PyInstaller build that is
+        # not checked into git. Creating a small stub satisfies the build
+        # script check without shipping the binary.
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
+          New-Item -ItemType File -Force "src-tauri/binaries/visualsweep-engine-x86_64-pc-windows-msvc.exe" | Out-Null
       - name: Check
         run: cargo check
       - name: Clippy
