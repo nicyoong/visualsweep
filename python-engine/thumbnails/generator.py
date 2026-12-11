@@ -94,6 +94,11 @@ def _generate_one(item: ThumbnailItem, storage: Path) -> ThumbnailResult:
     if not source.is_file():
         return ThumbnailResult(item.path, key, None, "missing")
 
+    # Reject symlinks and non regular files to prevent moving or reading data
+    # outside the folder the user selected for scanning.
+    if source.is_symlink() or not source.is_file():
+        return ThumbnailResult(item.path, key, None, "corrupt")
+
     width, height = item.target_size()
     try:
         with Image.open(source) as opened:
