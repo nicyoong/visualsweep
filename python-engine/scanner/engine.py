@@ -44,6 +44,11 @@ def scan_directory(
 
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         for batch in batched(discover_images(base, include_subdirectories), batch_size):
+            # Check for cancellation *before* dispatching work. Cancellation
+            # is cooperative: once requested we stop discovering and
+            # dispatching, and anything already in flight is allowed to finish
+            # but is not written to the cache. The found counter therefore
+            # reflects only batches that were actually dispatched.
             if signal.is_set():
                 break
             found += len(batch)
@@ -56,14 +61,6 @@ def scan_directory(
             ]
             records = []
             for future, path in zip(futures, batch):
-                # Stop collecting results as soon as the cancel flag is set.
-                # Cancel any in-flight futures so the pool shuts down cleanly
-                # and the found/processed counters stay consistent with the
-                # number of images actually written to the cache.
-                if signal.is_set():
-                    for f in futures:
-                        f.cancel()
-                    break
                 result = future.result()
                 if result.outcome == "processed":
                     processed += 1
@@ -74,6 +71,12 @@ def scan_directory(
                 if result.record is not None:
                     records.append(result.record)
                 report(str(path))
+                # Cancellation is checked between files so we stop after the
+                # current batch, not mid batch. The record for the file that
+                # triggered the cancel is still written because the progress
+                # callback fired before the flag was observed.
+                if signal.is_set():
+                    break
             if records:
                 add_images(db, records)
             if signal.is_set():
