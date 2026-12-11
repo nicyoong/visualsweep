@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Frontend unit tests, type check, and build.
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build
+        run: npm run build
+
+  # Rust shell: check, clippy, unit tests, and dependency audit.
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspace: src-tauri
+      - name: Check
+        run: cargo check
+      - name: Clippy
+        run: cargo clippy --all-targets
+      - name: Unit tests
+        run: cargo test
+      - name: Install cargo-audit
+        run: cargo install cargo-audit
+      - name: Audit Rust dependencies
+        # cargo-audit exits 0 on advisories-only (unmaintained, yanked) and
+        # non-zero on known CVEs. The step must fail on a CVE so the build
+        # is blocked until the vulnerable crate is patched.
+        run: cargo audit
+
+  # Python engine: tests and dependency audit.
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r python-engine/requirements.txt
+      - name: Run engine tests
+        run: python -m pytest python-engine/tests
+      - name: Audit Python dependencies
+        # pip-audit exits 1 when a known CVE is present in the pinned set;
+        # the step must fail so a new vulnerability blocks the build until
+        # it is patched.
+        run: python -m pip_audit -r python-engine/requirements.txt
