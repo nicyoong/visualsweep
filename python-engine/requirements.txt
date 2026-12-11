@@ -1,9 +1,15 @@
 # Runtime dependencies for the VisualSweep Python sidecar.
+# Pinned versions keep the PyInstaller bundle reproducible and auditable.
 Pillow==13.0.0
 ImageHash==4.3.2
 numpy==2.5.4
 scipy==1.18.1
+
+# Build tool used only for packaging the sidecar; not a runtime dependency.
 pyinstaller==6.22.3
 
 # Development and test dependencies.
 pytest==9.2.0
+
+# Security audit tooling, pinned for reproducible CI runs.
+pip-audit==2.10.1
