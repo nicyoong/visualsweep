@@ -56,11 +56,13 @@ def scan_directory(
             ]
             records = []
             for future, path in zip(futures, batch):
-                # Stop collecting results as soon as the cancel flag is set;
-                # this keeps the found and processed counters consistent with
-                # the number of images actually written to the cache.
+                # Stop collecting results as soon as the cancel flag is set.
+                # Cancel any in-flight futures so the pool shuts down cleanly
+                # and the found/processed counters stay consistent with the
+                # number of images actually written to the cache.
                 if signal.is_set():
-                    future.cancel()
+                    for f in futures:
+                        f.cancel()
                     break
                 result = future.result()
                 if result.outcome == "processed":
