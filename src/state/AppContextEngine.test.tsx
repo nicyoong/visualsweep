@@ -12,6 +12,9 @@ vi.mock("@/services/tauri", () => ({
     duplicateGroups: vi.fn().mockResolvedValue([]),
     pickFolder: vi.fn().mockResolvedValue("C:/Pics"),
     subscribe: vi.fn().mockResolvedValue([]),
+    quarantineList: vi.fn().mockResolvedValue(null),
+    quarantineFiles: vi.fn().mockResolvedValue(null),
+    restoreQuarantineFile: vi.fn().mockResolvedValue(null),
   },
 }));
 

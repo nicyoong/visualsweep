@@ -5,7 +5,8 @@ describe("sidecar staging script", () => {
   it("targets the binaries folder with the host triple suffix", () => {
     const target = stagedSidecarPath("C:/repo");
     const base = target.split(/[\\/]/).pop();
-    expect(base).toBe(`visualsweep-engine-${hostTargetTriple()}.exe`);
+    const expectedExtension = process.platform === "win32" ? ".exe" : "";
+    expect(base).toBe(`visualsweep-engine-${hostTargetTriple()}${expectedExtension}`);
     expect(target).toContain("binaries");
   });
 

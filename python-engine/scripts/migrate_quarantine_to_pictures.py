@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """One-time migration: move held quarantine files from app-data to Pictures.
 
 The quarantine destination moved from the app data dir to the user's Pictures
@@ -11,7 +12,14 @@ import os
 import sqlite3
 from pathlib import Path
 
-APP_DATA = Path(os.environ["APPDATA"]) / "com.visualsweep.app"
+# On Windows the app data dir lives under %APPDATA%; fall back to a
+# user-supplied VISUALSWEEP_APPDATA when the variable is absent so the
+# migration can still run in a test sandbox.
+_appdata = os.environ.get("APPDATA") or os.environ.get("VISUALSWEEP_APPDATA")
+if _appdata:
+    APP_DATA = Path(_appdata) / "com.visualsweep.app"
+else:
+    APP_DATA = Path.home() / ".config" / "com.visualsweep.app"
 OLD_ROOT = APP_DATA / "quarantine"
 DB = APP_DATA / "cache.db"
 

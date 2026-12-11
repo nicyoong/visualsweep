@@ -47,7 +47,12 @@ fn write_command(app: &AppHandle, id: &str, command: &str, params: Value) -> Res
 /// Launch the sidecar and start reading its stdout on the async runtime.
 pub fn spawn(app: AppHandle, db_dir: &std::path::PathBuf) -> Result<(), String> {
     let command = app.shell().sidecar(SIDECAR_NAME).map_err(|error| format!("sidecar not configured: {error}"))?;
-    let command = command.set_process_group(true).kill_on_drop(true).args(spawn_sidecar_args(&db_dir.join("cache.db")));
+    let db_path = db_dir.join("cache.db");
+    let db_arg = db_path.to_string_lossy().into_owned();
+    let command = command
+        .set_process_group(true)
+        .kill_on_drop(true)
+        .args(["--db", &db_arg]);
     let (receiver, child) = command.spawn().map_err(|error| format!("spawn failed: {error}"))?;
     {
         let state = app.state::<SidecarState>();
@@ -160,11 +165,19 @@ fn route(app: &AppHandle, line: &str) {
     }
 }
 
-/// Resolve every in flight request when the process dies.
+/// Resolve every in flight request and streaming task when the process dies.
 fn fail_pending(app: &AppHandle, reason: &str) {
     let state = app.state::<SidecarState>();
     for (_, sender) in std::mem::take(&mut *state.pending.lock().expect("pending lock")).drain() {
         sender.try_send(Err(reason.to_string())).ok();
+    }
+    // Also fail any streaming scan requests so the UI knows the scan stopped.
+    for request_id in std::mem::take(&mut *state.streaming.lock().expect("streaming lock")).drain() {
+        app.emit(
+            "scan:terminal",
+            &json!({"request_id": request_id, "payload": json!({"terminated": true, "reason": reason})}),
+        )
+        .ok();
     }
 }
 

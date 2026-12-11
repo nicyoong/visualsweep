@@ -8,7 +8,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from database import Database, add_images, finish_scan, start_scan
+from database import Database, add_image, add_images, finish_scan, start_scan
 from .discovery import batched, discover_images
 from .models import ScanOutcome, ScanProgress
 from .processing import HASH_ALGORITHM_VERSION, process_image
@@ -44,6 +44,9 @@ def scan_directory(
 
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         for batch in batched(discover_images(base, include_subdirectories), batch_size):
+            # Cancellation is cooperative and checked *before* dispatching a
+            # batch. Once the flag is set we stop discovering and submitting
+            # new work, so found reflects only batches actually dispatched.
             if signal.is_set():
                 break
             found += len(batch)
@@ -54,22 +57,26 @@ def scan_directory(
                 )
                 for path in batch
             ]
-            records = []
-            for future, path in zip(futures, batch):
-                if signal.is_set() and not future.done():
-                    future.cancel()
-                    continue
-                result = future.result()
+            # Drain the whole batch so its results are collected together.
+            results = [future.result() for future in futures]
+            for result, path in zip(results, batch):
                 if result.outcome == "processed":
                     processed += 1
                 elif result.outcome == "cached":
                     cached += 1
                 else:
                     failed += 1
-                if result.record is not None:
-                    records.append(result.record)
                 report(str(path))
-            add_images(db, records)
+            # Persist the batch that just completed *before* observing the
+            # cancel flag, so the file that triggered a mid-scan cancel is
+            # still written and the found / processed / persisted counts
+            # agree regardless of thread scheduling. Cancellation therefore
+            # stops *after* the current batch, never in the middle of it.
+            for result in results:
+                if result.record is not None:
+                    add_image(db, result.record)
+            if signal.is_set():
+                break
 
     cancelled = signal.is_set()
     finish_scan(db, scan_id, ended_ns=time.time_ns(), images_found=found,

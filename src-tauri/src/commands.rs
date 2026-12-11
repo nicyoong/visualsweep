@@ -38,15 +38,21 @@ pub async fn generate_thumbnails(
 /// Narrow a thumbnail result to files that live inside the managed storage dir.
 /// Anything the engine reports outside it is dropped before reaching the UI.
 pub fn safe_thumbnail_payload(result: Value, storage: &str) -> Value {
+    let storage_path = Path::new(storage).canonicalize().unwrap_or_else(|_| Path::new(storage).to_path_buf());
     let managed = result.get("thumbnails").and_then(Value::as_array).cloned().unwrap_or_default();
     let safe: Vec<Value> = managed
         .into_iter()
         .filter(|item| {
             item.get("file").and_then(Value::as_str)
-                .is_some_and(|file| Path::new(file).starts_with(storage))
+                .and_then(|file| {
+                    Path::new(file).canonicalize().ok().and_then(|canonical| {
+                        canonical.starts_with(&storage_path).then_some(canonical)
+                    })
+                })
+                .is_some()
         })
         .collect();
-    json!({"thumbnails": safe, "storage": storage})
+    json!({"thumbnails": safe, "storage": storage_path.display().to_string()})
 }
 
 /// Report how many processing threads the scan engine will use on this machine.
@@ -227,17 +233,28 @@ mod tests {
 
     #[test]
     fn safe_thumbnail_payload_drops_files_outside_the_storage_dir() {
+        // Create a real temp storage dir so canonicalize() succeeds in the test.
+        let temp = std::env::temp_dir().join("visualsweep-thumb-test");
+        std::fs::create_dir_all(&temp).expect("temp dir");
+        let storage_str = temp.to_string_lossy().to_string();
+        let inside = temp.join("ab").join("a.jpg");
+        std::fs::create_dir_all(inside.parent().unwrap()).ok();
+        std::fs::write(&inside, "").ok();
+        let outside = std::env::temp_dir().join("other-thumb-test");
+        std::fs::write(&outside, "").ok();
         let result = json!({
-            "storage": "C:/AppData/thumbnails",
+            "storage": storage_str,
             "thumbnails": [
-                {"path": "a.jpg", "file": "C:/AppData/thumbnails/ab/a.jpg"},
-                {"path": "b.jpg", "file": "C:/Other/b.jpg"},
+                {"path": "a.jpg", "file": inside.to_string_lossy().to_string()},
+                {"path": "b.jpg", "file": outside.to_string_lossy().to_string()},
                 {"path": "c.jpg"}
             ]
         });
-        let payload = safe_thumbnail_payload(result, "C:/AppData/thumbnails");
+        let payload = safe_thumbnail_payload(result, &storage_str);
         let kept = payload["thumbnails"].as_array().expect("an array");
         assert_eq!(kept.len(), 1, "only the file inside storage survives");
         assert_eq!(kept[0]["path"], "a.jpg");
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_file(&outside);
     }
 }

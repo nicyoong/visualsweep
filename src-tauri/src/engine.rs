@@ -41,12 +41,14 @@ pub fn spawn_sidecar_args(db_path: &Path) -> Vec<String> {
 
 /// Reject paths that are not existing directories before they reach the engine.
 pub fn validate_root(root: &str) -> Result<std::path::PathBuf, String> {
-    let path = Path::new(root).to_path_buf();
-    if path.is_dir() {
-        Ok(path)
-    } else {
-        Err(format!("root is not an existing directory: {root}"))
+    let path = Path::new(root);
+    let canonical = path
+        .canonicalize()
+        .map_err(|error| format!("failed to resolve scan root: {error}"))?;
+    if !canonical.is_dir() {
+        return Err(format!("root is not an existing directory: {root}"));
     }
+    Ok(canonical)
 }
 
 #[cfg(test)]
