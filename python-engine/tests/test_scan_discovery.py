@@ -62,4 +62,10 @@ def test_extension_embedded_mid_name_is_not_treated_as_an_image(tmp_path):
 
 
 def test_batched_splits_and_flushes():
+    # The helper yields fresh list objects; the reset after a full batch
+    # must not mutate the list the caller already received.
     assert list(batched(iter(range(5)), 2)) == [[0, 1], [2, 3], [4]]
+    # Collecting eagerly is the common caller pattern and must see each
+    # batch unchanged.
+    eager = list(batched(iter(range(4)), 2))
+    assert eager == [[0, 1], [2, 3]]
