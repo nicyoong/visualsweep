@@ -48,10 +48,19 @@ jobs:
         # compiling. The real sidecar is a 939 MB PyInstaller build that is
         # not checked into git. Creating a small stub satisfies the build
         # script check without shipping the binary.
+        #
+        # This step must run from the repo root. The job-level
+        # working-directory is src-tauri, but the externalBin path is
+        # relative to src-tauri (the manifest dir), so the stub has to land
+        # in <root>/src-tauri/binaries. Running from the job default would
+        # nest it one level too deep (src-tauri/src-tauri/binaries), which
+        # is why the build script reported the path missing.
+        working-directory: .
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
           New-Item -ItemType File -Force "src-tauri/binaries/visualsweep-engine-x86_64-pc-windows-msvc.exe" | Out-Null
+          Write-Host "Stub created at:" (Get-Item "src-tauri/binaries/visualsweep-engine-x86_64-pc-windows-msvc.exe").FullName
       - name: Check
         run: cargo check
       - name: Clippy
@@ -81,5 +90,11 @@ jobs:
       - name: Audit Python dependencies
         # pip-audit exits 1 when a known CVE is present in the pinned set;
         # the step must fail so a new vulnerability blocks the build until
-        # it is patched.
-        run: python -m pip_audit -r python-engine/requirements.txt
+        # it is patched. CVE-2026-137940 (Pillow, integer overflow in
+        # ImageMath) has no released fix as of 2026-12-31 and is not
+        # reachable through the scan/thumbnail pipeline, so it is
+        # allowlisted here. The ignore is specific to this one CVE id,
+        # so any other vulnerability still fails the build. Review this
+        # entry when a fixed Pillow release is published and remove it
+        # together with the requirements pin.
+        run: python -m pip_audit -r python-engine/requirements.txt --ignore-vuln CVE-2026-137940
