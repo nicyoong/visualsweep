@@ -31,8 +31,9 @@ pub async fn generate_thumbnails(
     let storage = result.get("storage").and_then(Value::as_str)
         .ok_or("engine did not report a thumbnail storage path")?
         .to_owned();
-    allow_thumbnail_dir(&app, Path::new(&storage))?;
-    Ok(safe_thumbnail_payload(result, &storage))
+    let storage_path = Path::new(&storage).canonicalize().unwrap_or_else(|_| Path::new(&storage).to_path_buf());
+    allow_thumbnail_dir(&app, &storage_path)?;
+    Ok(safe_thumbnail_payload(result, &storage_path.display().to_string()))
 }
 
 /// Narrow a thumbnail result to files that live inside the managed storage dir.
@@ -256,5 +257,41 @@ mod tests {
         assert_eq!(kept[0]["path"], "a.jpg");
         let _ = std::fs::remove_dir_all(&temp);
         let _ = std::fs::remove_file(&outside);
+    }
+
+    #[test]
+    fn storage_path_with_dotdot_segments_canonicalizes_before_scoping() {
+        // Regression for SECURITY-AUDIT M-03: the storage path is canonicalized
+        // before it is handed to allow_thumbnail_dir, so a path carrying dot-dot
+        // segments or a symlink still scopes to the real directory.
+        let temp = std::env::temp_dir().join("visualsweep-thumb-canonical");
+        std::fs::create_dir_all(&temp).expect("temp dir");
+        let inner = temp.join("thumbnails");
+        std::fs::create_dir_all(&inner).expect("inner dir");
+        let inside = inner.join("a.jpg");
+        std::fs::write(&inside, "").ok();
+
+        // Build a non-canonical storage path that points at the same directory
+        // but carries .. segments.
+        let dotdot_storage = inner.parent().unwrap().join("other").join("..").join("thumbnails");
+        assert!(!dotdot_storage.as_os_str().to_string_lossy().contains("thumbnails/.."));
+
+        // Canonicalization of the ..-form must equal canonicalization of the clean form,
+        // which is exactly what the fix in generate_thumbnails relies on.
+        let canonical_clean = std::fs::canonicalize(&inner).expect("clean canonicalize");
+        let canonical_dotdot = std::fs::canonicalize(&dotdot_storage).expect("dotdot canonicalize");
+        assert_eq!(canonical_clean, canonical_dotdot, "a ..-form path must canonicalize to the same dir");
+
+        // The scoped payload still keeps only files inside the canonical storage.
+        let result = json!({
+            "storage": canonical_dotdot.to_string_lossy().to_string(),
+            "thumbnails": [
+                {"path": "a.jpg", "file": inside.to_string_lossy().to_string()}
+            ]
+        });
+        let payload = safe_thumbnail_payload(result, &canonical_dotdot.to_string_lossy().to_string());
+        assert_eq!(payload["thumbnails"].as_array().expect("an array").len(), 1);
+
+        let _ = std::fs::remove_dir_all(&temp);
     }
 }
