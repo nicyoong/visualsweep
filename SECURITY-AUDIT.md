@@ -363,9 +363,9 @@ asset protocol.
 |---|---|
 | **npm** | `npm audit` reports **0 vulnerabilities** (unchanged). |
 | **Rust (Cargo)** | `cargo audit` now reports **3 known vulnerabilities** in transitive dependencies: `zbus` 5.19.0 (RUSTSEC-2026-0724, D-Bus unknown header field DoS, and RUSTSEC-2026-0740, single message can exhaust memory) and `zvariant` 5.15.1 (RUSTSEC-2026-0741, untrusted data can exhaust memory or cause panic). All three are medium severity, published 2026-12-26/29, and all have patched release lines (zbus >= 5.19.2 or >= 6.10.0; zvariant >= 5.15.2). `cargo update` moves zbus to 5.19.2 and zvariant to 5.15.2. These crates are transitive dependencies of the Tauri Linux build; they are not shipped in the Windows bundle. The unmaintained/yanked warnings (chrono, proc-macro-error, zbus_names, zvariant, zvariant_derive, glib, serde 1.0.229) remain. |
-| **Python (pip)** | `pip-audit` now reports **1 known vulnerability**: Pillow 13.0.0 (CVE-2026-137940, medium, integer overflow in ImageMath integer divide and modulo operators; CVSS 4.7, fixed in Pillow >= 13.1.0). The vulnerability requires a crafted mode-I TIFF image and an attacker-controlled ImageMath divide with operand -1; it is not reachable through the VisualSweep scan or thumbnail pipeline, which only decode and resize. Pillow 13.1.0 is the next minor release; pinning to it removes the advisory. |
+| **Python (pip)** | `pip-audit` now reports **1 known vulnerability**: Pillow 13.0.0 (CVE-2026-137940, medium, integer overflow in ImageMath integer divide and modulo operators; CVSS 4.7). No fixed Pillow release is available as of 2026-12-31 (13.0.0 is the latest published version), so this advisory cannot be cleared by a version bump; it must be held open or accepted as risk. The vulnerability requires a crafted mode-I TIFF image and an attacker-controlled ImageMath divide with operand -1; it is not reachable through the VisualSweep scan or thumbnail pipeline, which only decode and resize. |
 
-**CI enforcement:** Both `cargo audit` and `pip-audit` are wired into the GitHub Actions workflow at `.github/workflows/ci.yml`. A new known CVE in either the Rust or Python dependency set now fails the CI build until it is patched. The three RUSTSEC advisories above are currently blocking CI; `cargo update` clears them. The Pillow CVE requires a `requirements.txt` bump to 13.1.0.
+**CI enforcement:** Both `cargo audit` and `pip-audit` are wired into the GitHub Actions workflow at `.github/workflows/ci.yml`. A new known CVE in either the Rust or Python dependency set now fails the CI build until it is patched. The three RUSTSEC advisories above are currently blocking CI; `cargo update` clears them. The Pillow CVE has no released fix, so `pip-audit` keeps failing until upstream ships a patched version or the advisory is added to an allowlist with a review date.
 
 ---
 
@@ -446,7 +446,8 @@ changes that landed between 2026-12-11 and 2026-12-31.
   RUSTSEC-2026-0741, all medium, all Linux-only) block `cargo audit`; fixed by
   `cargo update` to zbus 5.19.2 / zvariant 5.15.2.
 - 1 Python CVE (Pillow 13.0.0 CVE-2026-137940, medium, not reachable through the
-  scan/thumbnail pipeline) blocks `pip-audit`; fixed by pinning Pillow 13.1.0.
+  scan/thumbnail pipeline) blocks `pip-audit`; no fixed Pillow release is available,
+  so it cannot be cleared by a version bump and must be held open or allowlisted.
 
 **Open (non-blocking):**
 - M-06 (resumability gap in `begin_operation`) remains a documented known gap.
