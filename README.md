@@ -1,10 +1,9 @@
 # VisualSweep
 
-VisualSweep is a Windows desktop application for finding duplicate
-photos with perceptual hashing. This milestone is the first commercial
-release, version 1.0.0, with license activation via Keygen, a 30-day
-offline grace period, and the in-app About, Version, Privacy, EULA,
-Installation, Guide and Troubleshooting pages.
+VisualSweep finds duplicate photos on your Windows PC using perceptual
+hashing, including resized, cropped and recompressed copies, and moves
+duplicates into a reversible quarantine. It never deletes files, never
+uploads your photos, and works entirely offline.
 
 ## Requirements
 
