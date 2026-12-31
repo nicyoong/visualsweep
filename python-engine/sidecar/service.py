@@ -292,18 +292,30 @@ def _load_hashed_records(db: Database) -> list[ImageRecord]:
 
 
 def _scope_records(records: list[ImageRecord], root: str | None, include_subdirs: bool) -> list[ImageRecord]:
-    """Narrow cached records to the files the most recent scan covered."""
+    """Narrow cached records to the files the most recent scan covered.
+
+    The prefix and directory comparisons are case-insensitive on case-
+    insensitive platforms (Windows, macOS) so a scan root whose casing differs
+    from what the cache recorded still scopes to the same files.
+    """
     if root is None:
         return records
     base = os.path.normpath(root)
     prefix = base + os.sep
+    casefold = getattr(os.path, "normcase", None)
     scoped: list[ImageRecord] = []
     for record in records:
         path = os.path.normpath(record.path)
-        if not path.startswith(prefix):
-            continue
-        if not include_subdirs and os.path.dirname(path) != base:
-            continue
+        if casefold is not None:
+            if not casefold(path).startswith(casefold(prefix)):
+                continue
+            if not include_subdirs and casefold(os.path.dirname(path)) != casefold(base):
+                continue
+        else:
+            if not path.startswith(prefix):
+                continue
+            if not include_subdirs and os.path.dirname(path) != base:
+                continue
         scoped.append(record)
     return scoped
 

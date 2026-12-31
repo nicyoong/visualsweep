@@ -1,4 +1,6 @@
 """Regression tests for the scan root and subfolder scope of duplicate results."""
+import os
+import platform
 from pathlib import Path
 
 from PIL import Image
@@ -100,18 +102,55 @@ def test_duplicate_results_are_idempotent_for_repeat_calls(tmp_path):
     assert first[0]["groups"] == second[0]["groups"]
 
 
-@pytest.mark.known_gap(
-    "_scope_records prefixes are case sensitive, so on a case insensitive "
-    "filesystem a root whose case differs from the cached paths hides them; "
-    "the comparison should follow the filesystem case rules"
-)
-def test_case_differing_root_hides_records_as_a_known_gap(tmp_path):
-    records = [record(str(tmp_path / "Top.png"))]
-    # Same casing as the records: everything under the root stays visible.
-    assert _scope_records(records, str(tmp_path), True) == records
-    # A root spelled with different casing does not match the record paths, so
-    # the record is hidden. This pins the case sensitivity the engine relies on:
-    # if a future filesystem or scan reports the root with different casing than
-    # the cached paths, its results silently vanish.
-    twin = _scope_records(records, str(tmp_path).upper() + "\\", True)
-    assert twin == []
+def test_case_differing_root_is_scoped_case_insensitively(tmp_path):
+    """A scan root whose casing differs from the cached record paths must still scope in.
+
+    Regression for QA-REPORT.md known_gap #1. The prefix and directory
+    comparisons in _scope_records are now case-insensitive on platforms whose
+    filesystem is case-insensitive (Windows, macOS).
+    """
+    root = tmp_path / "Top"
+    root.mkdir()
+    (root / "img.png").write_bytes(b"x")
+    records = [record(str(root / "img.png"))]
+    # A root spelled with flipped casing must now scope in on case-insensitive platforms.
+    flipped = root.as_posix().upper().replace("/", os.sep)
+    scoped = _scope_records(records, flipped, True)
+    case_insensitive = os.path.normcase(str(root)) == os.path.normcase(str(root).upper())
+    if case_insensitive:
+        assert scoped == records, "a case-flipped root must scope in on a case-insensitive platform"
+    else:
+        assert scoped == []
+
+
+def test_subfolder_toggle_ignores_case_on_case_insensitive_platforms(tmp_path):
+    """With subfolders off, only top-level files under the root are kept; casing must not matter."""
+    root = tmp_path / "Top"
+    root.mkdir()
+    (root / "a.png").write_bytes(b"x")
+    (root / "sub").mkdir()
+    (root / "sub" / "b.png").write_bytes(b"y")
+    records = [record(str(root / "a.png")), record(str(root / "sub" / "b.png"))]
+    flipped_root = root.as_posix().upper().replace("/", os.sep)
+    kept = _scope_records(records, flipped_root, False)
+    case_insensitive = os.path.normcase(str(root)) == os.path.normcase(str(root).upper())
+    if case_insensitive:
+        assert [r.path for r in kept] == [str(root / "a.png")], "subdirs off must keep only the top-level file"
+    else:
+        assert kept == []
+
+
+def test_subfolder_toggle_with_subdirs_on_keeps_nested(tmp_path):
+    root = tmp_path / "Top"
+    root.mkdir()
+    (root / "a.png").write_bytes(b"x")
+    (root / "sub").mkdir()
+    (root / "sub" / "b.png").write_bytes(b"y")
+    records = [record(str(root / "a.png")), record(str(root / "sub" / "b.png"))]
+    flipped_root = root.as_posix().upper().replace("/", os.sep)
+    kept = _scope_records(records, flipped_root, True)
+    case_insensitive = os.path.normcase(str(root)) == os.path.normcase(str(root).upper())
+    if case_insensitive:
+        assert [r.path for r in kept] == [str(root / "a.png"), str(root / "sub" / "b.png")], "subdirs on must keep nested"
+    else:
+        assert kept == []
