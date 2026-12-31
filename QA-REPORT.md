@@ -12,7 +12,9 @@ The changed surface is a Python scan engine (JSON-Lines sidecar), a Rust Tauri s
 - The Rust folder-picker safety path, sidecar wire format, and root validation.
 - The frontend terminal-event routing and group mapping.
 
-I added 18 test cases across five files. No production source was changed; the only non-test change is a test-only `url` dev-dependency (needed to construct `FilePath::Url` in a Rust test). All four gates pass: `npm test` 103/103, `npm run build` ok, `cargo test --lib` 19/19, `pytest` 189/189.
+I added 18 test cases across five files. No production source was changed; the only non-test change is a test-only `url` dev-dependency (needed to construct `FilePath::Url` in a Rust test). All four gates passed on the `qa/high-value-tests` branch at the time of that pass: `npm test` 103/103, `npm run build` ok, `cargo test --lib` 19/19, `pytest` 189/189. Those are the branch numbers, not the current full-suite results.
+
+**Note on gate numbers:** the figures in this summary are the gate results at the `qa/high-value-tests` branch when this pass was written, and do not match the full-suite numbers in `SECURITY-AUDIT.md` §8 (a dated 2026-12-11 snapshot). The current full-suite results on `main` are the source of truth; run the four gates listed in the README Checks section to get them.
 
 **Confidence in the scoping/discovery/routing logic: high.** The platform case-sensitivity edge that was previously a `known_gap` is now closed by case-insensitive normalisation in `_scope_records`. Tool-generated coverage is now available: `pytest-cov` and the Vitest `@vitest/coverage-v8` provider are wired into CI, so a hard number can be produced by a CI run.
 
