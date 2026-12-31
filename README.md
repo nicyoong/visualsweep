@@ -1,10 +1,12 @@
 # VisualSweep
 
-VisualSweep is a Windows desktop application for finding duplicate
-photos with perceptual hashing. This milestone is the first commercial
-release, version 1.0.0, with license activation via Keygen, a 30-day
-offline grace period, and the in-app About, Version, Privacy, EULA,
-Installation, Guide and Troubleshooting pages.
+VisualSweep is a Windows desktop application that finds duplicate
+photos with perceptual hashing. It scans local image libraries, groups
+exact and visually similar files for review, and moves chosen
+duplicates into a reversible quarantine without deleting anything.
+License activation is handled by Keygen with a 30 day offline grace
+period, and the app ships the About, Version, License, Privacy, EULA,
+Install, Guide and Troubleshooting pages in app.
 
 ## Requirements
 
@@ -62,6 +64,10 @@ npm run dev
 - `public`: static assets, including the marketing landing page
 - `docs`: documentation, including the privacy policy, EULA, install
   guide, user guide and troubleshooting guide
+- `QA-REPORT.md`: the QA and test-engineering report; see the
+  Engineering section below for status
+- `SECURITY-AUDIT.md`: the independent security and reliability audit;
+  see the Engineering section below for status
 
 ## Licensing
 
@@ -83,3 +89,24 @@ npm run dev
 
 VisualSweep must never delete user files. Quarantine is move only
 and always reversible.
+
+## Engineering
+
+Two reports track the quality and security state of the codebase. Both
+live at the repository root and are updated as findings are closed:
+
+- `QA-REPORT.md` — QA and test-engineering report. It records the
+test coverage of the changed logic, the suspected bugs and gaps that
+were found, and their current status. The case-sensitivity scoping gap
+(`known_gap` #1) and the write-only `streaming` set are now resolved;
+the remaining risks are integration-boundary functions that only a live
+`tauri dev` run exercises.
+
+- `SECURITY-AUDIT.md` — independent security and reliability audit.
+  It lists the critical, high, medium and low findings, the fixes
+  applied, and the recommendations. All medium findings (M-01 through
+  M-05) and low findings (L-01, L-02) are now marked Resolved.
+
+These reports are the source of truth for what has been verified and
+what is still open, so a reviewer can read the current state without
+re-running the full gate suite.
