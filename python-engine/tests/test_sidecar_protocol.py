@@ -21,6 +21,15 @@ def test_decode_request_reads_fields_and_defaults_params():
     assert missing.params == {}
 
 
+def test_decode_request_rejects_non_object_payloads():
+    # M-04: a line that is valid JSON but not an object (a list, a number,
+    # a string) must raise ValueError so run_lines can emit a structured
+    # error instead of crashing on a KeyError or TypeError.
+    for value in ([1, 2, 3], 42, "a string", True, None):
+        with pytest.raises(ValueError):
+            decode_request(json.dumps(value))
+
+
 def test_encode_response_round_trips_success_and_failure():
     assert json.loads(encode_response(ok("r1", "started", {"scan_id": 42}))) == {
         "request_id": "r1", "event": "started", "status": "ok", "data": {"scan_id": 42},

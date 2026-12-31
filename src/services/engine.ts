@@ -21,9 +21,20 @@ export function routeTerminal(payload: Record<string, unknown>): TerminalKind {
   return "complete";
 }
 
-/** Build the human readable error message for a terminal event. */
+/** Build the human readable error message for a terminal event.
+ *
+ * The engine forwards either a plain string error or a structured
+ * `{ code, message }` object. Both must render as readable text, never as
+ * `[object Object]`.
+ */
 export function terminalError(payload: Record<string, unknown>): string {
-  return String(payload.error ?? "The engine process exited unexpectedly");
+  const raw = payload.error ?? "The engine process exited unexpectedly";
+  if (typeof raw === "string") return raw;
+  if (raw && typeof raw === "object") {
+    const detail = String((raw as { message?: unknown }).message ?? "");
+    if (detail) return detail;
+  }
+  return "The engine process exited unexpectedly";
 }
 
 /** Count of images the engine has finished with, including cache hits and failures. */

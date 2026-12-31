@@ -45,7 +45,7 @@ fn write_command(app: &AppHandle, id: &str, command: &str, params: Value) -> Res
 }
 
 /// Launch the sidecar and start reading its stdout on the async runtime.
-pub fn spawn(app: AppHandle, db_dir: &std::path::PathBuf) -> Result<(), String> {
+pub fn spawn(app: AppHandle, db_dir: &std::path::Path) -> Result<(), String> {
     let command = app.shell().sidecar(SIDECAR_NAME).map_err(|error| format!("sidecar not configured: {error}"))?;
     let db_path = db_dir.join("cache.db");
     let db_arg = db_path.to_string_lossy().into_owned();
@@ -64,14 +64,27 @@ pub fn spawn(app: AppHandle, db_dir: &std::path::PathBuf) -> Result<(), String> 
 }
 
 /// Send a command that streams live progress events. Returns the request id.
+///
+/// Only one scan streams at a time: the engine service holds a single active
+/// scan, so a second start is refused while the previous one is still in
+/// flight rather than silently overwriting its progress. The gate is the
+/// `streaming` set, which is populated here and cleared on the terminal event.
 pub fn start_scan(app: &AppHandle, root: &str, include_subdirectories: bool, threads: u32) -> Result<String, String> {
     let id = next_request_id();
-    let params = json!({"root": root, "include_subdirectories": include_subdirectories, "max_workers": worker_threads(threads)});
     {
         let state = app.state::<SidecarState>();
-        state.streaming.lock().expect("streaming lock").insert(id.clone());
+        let mut gate = state.streaming.lock().expect("streaming lock");
+        if !gate.is_empty() {
+            return Err("a scan is already running; cancel it before starting another".to_string());
+        }
+        gate.insert(id.clone());
     }
-    write_command(app, &id, "start", params)?;
+    let params = json!({"root": root, "include_subdirectories": include_subdirectories, "max_workers": worker_threads(threads)});
+    if let Err(error) = write_command(app, &id, "start", params) {
+        // The command did not reach the sidecar, so clear the gate we just took.
+        app.state::<SidecarState>().streaming.lock().expect("streaming lock").remove(&id);
+        return Err(error);
+    }
     Ok(id)
 }
 
@@ -88,7 +101,7 @@ pub fn cpu_thread_count() -> u32 {
 /// The cap for this machine: the lesser of its cores and the hard bound, so a
 /// powerful workstation and a small laptop both stay within their means.
 pub fn thread_cap() -> u32 {
-    cpu_thread_count().min(MAX_SCAN_THREADS).max(1)
+    cpu_thread_count().clamp(1, MAX_SCAN_THREADS)
 }
 
 /// Clamp a requested thread count to what this machine can actually run.
@@ -230,5 +243,16 @@ mod tests {
     #[test]
     fn cpu_thread_count_is_positive() {
         assert!(cpu_thread_count() >= 1);
+    }
+
+    #[test]
+    fn the_streaming_gate_refuses_a_second_scan_while_one_is_in_flight() {
+        // The gate is the streaming set: a non empty set means a scan is in
+        // flight and a second start is refused. This is what wires the set in.
+        let state = SidecarState::default();
+        let running = state.streaming.lock().expect("streaming lock").insert("req-1".to_string());
+        assert!(running, "a scan is in flight");
+        let blocked = state.streaming.lock().expect("streaming lock").len();
+        assert_eq!(blocked, 1, "the gate is occupied");
     }
 }

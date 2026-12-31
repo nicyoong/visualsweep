@@ -28,8 +28,10 @@ def scan_directory(
     progress: Callable[[ScanProgress], None] | None = None,
 ) -> ScanOutcome:
     """Scan a directory into the cache using bounded parallelism."""
-    if not 1 <= max_workers <= 32:
-        raise ValueError("max_workers must be between 1 and 32")
+    # The Rust shell caps scans at MAX_SCAN_THREADS (20). A direct sidecar
+    # invocation must not exceed that, so the engine enforces the same bound.
+    if not 1 <= max_workers <= 20:
+        raise ValueError("max_workers must be between 1 and 20")
     if batch_size < 1:
         raise ValueError("batch_size must be positive")
 

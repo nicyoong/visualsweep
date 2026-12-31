@@ -65,6 +65,7 @@ pub fn run() {
                     let _ = std::fs::create_dir_all(&db_dir);
                     let _ = sidecar::spawn(handle.clone(), &db_dir);
                     let thumb_dir = db_dir.join("thumbnails");
+                    #[allow(clippy::needless_borrow)]
                     let _ = commands::allow_thumbnail_dir(&handle, &thumb_dir);
                 }
             }
