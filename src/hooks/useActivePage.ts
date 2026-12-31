@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { navItems } from "@/components/layout/Sidebar";
+import { helpItems, navItems } from "@/components/layout/Sidebar";
 
-const labels = navItems.map((item) => item.label);
+const labels = [...navItems.map((item) => item.label), ...helpItems.map((item) => item.label)];
 
 export function useActivePage(): string {
   const [active, setActive] = useState("Dashboard");

@@ -1,4 +1,4 @@
-import { Archive, LayoutDashboard, ListChecks, ScanSearch, Settings, ShieldCheck, Sparkles } from "lucide-react";
+import { Archive, BookOpen, FileKey2, FileText, GitBranch, HelpCircle, Info, LayoutDashboard, ListChecks, ScanSearch, Settings, ShieldCheck, Sparkles, Tag, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const navItems = [
@@ -7,6 +7,18 @@ export const navItems = [
   { label: "Results", href: "#results", icon: ListChecks },
   { label: "Quarantine", href: "#quarantine", icon: Archive },
   { label: "Settings", href: "#settings", icon: Settings },
+] as const;
+
+export const helpItems = [
+  { label: "License", href: "#license", icon: FileKey2 },
+  { label: "About", href: "#about", icon: Info },
+  { label: "Version", href: "#version", icon: Tag },
+  { label: "Install", href: "#install", icon: Wrench },
+  { label: "Guide", href: "#guide", icon: BookOpen },
+  { label: "Troubleshoot", href: "#troubleshoot", icon: HelpCircle },
+  { label: "Changelog", href: "#changelog", icon: GitBranch },
+  { label: "Privacy", href: "#privacy", icon: ShieldCheck },
+  { label: "EULA", href: "#eula", icon: FileText },
 ] as const;
 
 type SidebarProps = {
@@ -32,6 +44,27 @@ export function Sidebar({ active = "Dashboard" }: SidebarProps) {
       </div>
       <nav aria-label="Primary" className="flex flex-1 flex-col gap-1 px-3">
         {navItems.map((item) => {
+          const selected = active === item.label;
+          return (
+            <a
+              key={item.label}
+              href={item.href}
+              aria-current={selected ? "page" : undefined}
+              className={cn(
+                "relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-colors",
+                selected
+                  ? "bg-surface-raised font-medium text-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-surface hover:text-foreground",
+              )}
+            >
+              {selected ? <span className="absolute left-0 top-2 h-5 w-0.5 rounded-r bg-accent" /> : null}
+              <item.icon className={cn("h-4 w-4", selected && "text-accent")} aria-hidden="true" />
+              {item.label}
+            </a>
+          );
+        })}
+        <div className="mt-5 px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Help</div>
+        {helpItems.map((item) => {
           const selected = active === item.label;
           return (
             <a
