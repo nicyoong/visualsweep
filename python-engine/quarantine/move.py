@@ -124,12 +124,14 @@ def verify_digest(path: Path, expected_sha256: str) -> bool:
 def same_volume(a: Path, b: Path) -> bool:
     """True when both paths live on the same filesystem volume.
 
-    The destination may not exist yet, so the existing parent directories are
-    compared instead of the file paths themselves.
+    ``os.lstat`` is used instead of ``os.stat`` so a symlinked path is
+    compared on the link's own device, not the target's. The destination may
+    not exist yet, so the existing parent directories are compared instead of
+    the file paths themselves.
     """
     import os
 
-    return os.stat(a).st_dev == os.stat(b.parent).st_dev
+    return os.lstat(a).st_dev == os.lstat(b.parent).st_dev
 
 
 def release_source(source: Path, quarantine_path: Path, expected_sha256: str) -> None:

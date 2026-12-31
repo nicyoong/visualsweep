@@ -38,6 +38,8 @@ class Response:
 
 def decode_request(line: str) -> Request:
     payload = json.loads(line)
+    if not isinstance(payload, dict):
+        raise ValueError(f"request payload must be a JSON object, got {type(payload).__name__}")
     return Request(payload["id"], payload["command"], payload.get("params", {}))
 
 
