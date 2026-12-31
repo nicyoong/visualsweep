@@ -81,5 +81,11 @@ jobs:
       - name: Audit Python dependencies
         # pip-audit exits 1 when a known CVE is present in the pinned set;
         # the step must fail so a new vulnerability blocks the build until
-        # it is patched.
-        run: python -m pip_audit -r python-engine/requirements.txt
+        # it is patched. CVE-2026-137940 (Pillow, integer overflow in
+        # ImageMath) has no released fix as of 2026-12-31 and is not
+        # reachable through the scan/thumbnail pipeline, so it is
+        # allowlisted here. The ignore is specific to this one CVE id,
+        # so any other vulnerability still fails the build. Review this
+        # entry when a fixed Pillow release is published and remove it
+        # together with the requirements pin.
+        run: python -m pip_audit -r python-engine/requirements.txt --ignore-vuln CVE-2026-137940

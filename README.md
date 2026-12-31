@@ -112,7 +112,10 @@ the remaining risks are integration-boundary functions that only a live
   advisories (zbus / zvariant, Linux-only) and one Pillow advisory
   (CVE-2026-137940). The Rust ones clear with `cargo update`; the
   Pillow one has no released fix as of 2026-12-31, so it cannot be
-  cleared by a version bump and must be held open or allowlisted.
+  cleared by a version bump. It is allowlisted in the CI audit step with a
+  targeted `--ignore-vuln` entry (specific to this one CVE id, so any other
+  vulnerability still fails the build), with a review note to remove it once a
+  fixed Pillow release ships.
 
 These reports are the source of truth for what has been verified and
 what is still open, so a reviewer can read the current state without
