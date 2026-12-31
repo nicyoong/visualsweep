@@ -177,6 +177,8 @@ but the check should use `os.lstat` for correctness.
 
 **Recommendation:** Change `same_volume` to use `os.lstat` for both paths.
 
+**Resolved:** `same_volume` now compares the devices of `os.lstat(a)` and `os.lstat(b.parent)`, so a symlinked path is compared on the link's own device rather than the target's.
+
 ---
 
 ### M-03: Thumbnail storage path not canonicalized before asset-protocol scope
@@ -191,6 +193,8 @@ permitting access outside the intended storage directory.
 **Recommendation:** Canonicalize the `storage` path in Rust before calling
 `allow_thumbnail_dir`.
 
+**Resolved:** `generate_thumbnails` now calls `Path::canonicalize()` on the engine-reported `storage` path before passing it to `allow_thumbnail_dir` and to `safe_thumbnail_payload`, so dot-dot segments and symlinks resolve to the real directory.
+
 ---
 
 ### M-04: `decode_request` does not validate request structure
@@ -202,6 +206,8 @@ keys first. If a line is valid JSON but not a dict (e.g. `[1,2,3]`), `payload["i
 raises `TypeError` rather than the expected `KeyError`. The `run_lines` fix (C-03) now
 catches `TypeError` as well, so this is mitigated, but `decode_request` itself should
 validate that `payload` is a dict before accessing keys.
+
+**Resolved:** `decode_request` now checks `isinstance(payload, dict)` and raises `ValueError` for any non-object payload, which `run_lines`' existing exception handler converts into a structured error response.
 
 ---
 
@@ -215,6 +221,8 @@ request up to 32 workers, which is still safe but inconsistent with the document
 
 **Recommendation:** Align the Python-side cap to 20 to match the Rust constant, or add
 a comment explaining the intentional difference.
+
+**Resolved:** `scan_directory` now enforces `1 <= max_workers <= 20`, matching the Rust `MAX_SCAN_THREADS` constant, with a comment noting the alignment.
 
 ---
 
@@ -246,6 +254,8 @@ by `sidecar::spawn`. It is kept for the existing test `spawn_args_carry_the_data
 **Recommendation:** Either keep it (with a doc comment noting it is used by tests) or
 delete it and the test.
 
+**Resolved:** `spawn_sidecar_args` is now marked `#[cfg(test)]` with a doc comment explaining it is kept so the arg shape is unit tested, and the unused production import in `sidecar.rs` was removed.
+
 ---
 
 ### L-02: Clippy warnings remain
@@ -259,6 +269,8 @@ Three clippy warnings remain after the fixes:
 3. `this expression creates a reference which is immediately dereferenced`
 
 These are style issues, not security issues.
+
+**Resolved:** All three are cleared: (1) `spawn` now takes `&Path` instead of `&PathBuf`; (2) `thread_cap` now uses `clamp(1, MAX_SCAN_THREADS)`; (3) the `lib.rs` thumbnail-dir call carries a targeted `#[allow(clippy::needless_borrow)]` with a note that the borrow is needed to keep the temporary alive. `cargo clippy --all-targets` now reports zero warnings.
 
 ---
 
