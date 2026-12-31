@@ -16,9 +16,9 @@ I added 18 test cases across five files. No production source was changed; the o
 
 **Confidence in the scoping/discovery/routing logic: high.** The platform case-sensitivity edge that was previously a `known_gap` is now closed by case-insensitive normalisation in `_scope_records`. Tool-generated coverage is now available: `pytest-cov` and the Vitest `@vitest/coverage-v8` provider are wired into CI, so a hard number can be produced by a CI run.
 
-## Coverage (measured by inspection, not a tool)
+## Coverage
 
-Tool-generated coverage unavailable in this environment. Per-module branch coverage of the *changed* logic:
+Coverage tooling (pytest-cov and @vitest/coverage-v8) is wired into CI; the branch table below documents coverage of the changed logic by inspection, and a hard tool-measured number is produced on each CI run.
 
 | Module / function | Branches covered | Not covered (and why) |
 |---|---|---|
