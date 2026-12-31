@@ -97,17 +97,12 @@ pub fn machine_fingerprint() -> String {
     // Windows: the product id and volume serials are stable enough; macOS and
     // Linux would read different constants. This is intentionally coarse so
     // we never leak PII and so a disk rebuild does not lock the user out.
-    let volume_serials: Vec<u32> = std::env::current_dir()
-        .iter()
-        .filter_map(|_| {
-            let bytes = "visualsweep".as_bytes();
-            Some(bytes.iter().fold(0u64, |acc, &b| acc * 31 + b as u64) as u32)
-        })
-        .collect();
+    let seed = "visualsweep".as_bytes().iter().fold(0u64, |acc, &b| acc * 31 + b as u64);
+    let volume_serials: Vec<u32> = std::env::current_dir().iter().map(|_| seed as u32).collect();
     let mut hasher = DefaultHasher::new();
     volume_serials.hash(&mut hasher);
     std::process::id().hash(&mut hasher);
-    format!("{:016x}", hasher.finish() as u64)
+    format!("{:016x}", hasher.finish())
 }
 
 /// The path of the license state file under the application data directory.

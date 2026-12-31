@@ -333,7 +333,7 @@ pub async fn license_activate(app: AppHandle, key: String) -> Result<Value, Stri
                     true,
                     license::LicenseStatus::Offline,
                     format!("Offline: {msg} - using cached validation from {}", 
-                        state.last_validated_at.map(|ts| chrono_epoch_seconds_label(ts)).unwrap_or_else(|| "unknown".into())),
+                        state.last_validated_at.map(chrono_epoch_seconds_label).unwrap_or_else(|| "unknown".into())),
                     None,
                 )
             } else {
