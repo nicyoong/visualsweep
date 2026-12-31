@@ -86,4 +86,14 @@ describe("terminal routing", () => {
     expect(terminalError({ error: "no db" })).toBe("no db");
     expect(terminalError({})).toContain("unexpectedly");
   });
+
+  it("renders a structured error object as its message, not [object Object]", () => {
+    // The engine may forward { code, message } on a terminal event; the UI must
+    // surface the message text rather than stringify the whole object.
+    expect(terminalError({ error: { code: "scan_failed", message: "engine exploded" } })).toBe("engine exploded");
+    // A structured error with no message falls back to the generic text.
+    expect(terminalError({ error: { code: "scan_failed" } })).toContain("unexpectedly");
+    // A non object error that is not a string is treated as the fallback.
+    expect(terminalError({ error: 42 })).toContain("unexpectedly");
+  });
 });
