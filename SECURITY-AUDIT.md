@@ -163,6 +163,13 @@ create directories at that arbitrary location.
 `_restore_one` before proceeding. This is a defense-in-depth measure; the primary trust
 boundary is the SQLite file itself.
 
+**Resolved:** `_restore_one` now re-validates the manifest quarantine destination against
+the root with `quarantined.is_relative_to(quarantine_root)` and raises
+`QuarantineRestoreError` before any filesystem work, so a tampered or corrupted row that
+points outside the quarantine root is refused. The root is threaded through
+`restore_operation` and `restore_file` into `_restore` and `_restore_one`. A regression
+test rewrites a manifest row to an outside path and asserts the restore is refused.
+
 ---
 
 ### M-02: `same_volume` uses `os.stat` which follows symlinks
