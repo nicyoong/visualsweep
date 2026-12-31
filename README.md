@@ -105,8 +105,16 @@ the remaining risks are integration-boundary functions that only a live
 - `SECURITY-AUDIT.md` — independent security and reliability audit.
   It lists the critical, high, medium and low findings, the fixes
   applied, and the recommendations. All medium findings (M-01 through
-  M-05) and low findings (L-01, L-02) are now marked Resolved.
+  M-05) and low findings (L-01, L-02, L-05) are now marked Resolved.
+  The 2026-12-31 re-audit (section 10) re-verified the original fixes
+  are still in place, fixed three new clippy warnings (L-05), and
+  surfaced two new blocking dependency CVEs: three Rust transitive
+  advisories (zbus / zvariant, Linux-only) and one Pillow advisory
+  (CVE-2026-137940). Both clear with `cargo update` and a Pillow pin
+  to 13.1.0; until that lands the CI audit steps fail.
 
 These reports are the source of truth for what has been verified and
 what is still open, so a reviewer can read the current state without
-re-running the full gate suite.
+re-running the full gate suite. The current full-suite numbers are in
+`SECURITY-AUDIT.md` §8.2; run the four gates listed in the Checks
+section above to get live results.

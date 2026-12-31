@@ -12,13 +12,15 @@ The changed surface is a Python scan engine (JSON-Lines sidecar), a Rust Tauri s
 - The Rust folder-picker safety path, sidecar wire format, and root validation.
 - The frontend terminal-event routing and group mapping.
 
-I added 18 test cases across five files. No production source was changed; the only non-test change is a test-only `url` dev-dependency (needed to construct `FilePath::Url` in a Rust test). All four gates pass: `npm test` 103/103, `npm run build` ok, `cargo test --lib` 19/19, `pytest` 189/189.
+I added 18 test cases across five files. No production source was changed; the only non-test change is a test-only `url` dev-dependency (needed to construct `FilePath::Url` in a Rust test). All four gates passed on the `qa/high-value-tests` branch at the time of that pass: `npm test` 103/103, `npm run build` ok, `cargo test --lib` 19/19, `pytest` 189/189. Those are the branch numbers, not the current full-suite results.
+
+**Note on gate numbers:** the figures in this summary (103/19/189) are the gate results at the `qa/high-value-tests` branch when this pass was written. The full-suite numbers in `SECURITY-AUDIT.md` §8.1 are a dated 2026-12-11 snapshot (234/122/25). Both have since changed: the current full-suite results are in `SECURITY-AUDIT.md` §8.2 (238 pytest + 3 skipped, 136 vitest, 42 cargo, 0 clippy warnings) as of the 2026-12-31 re-audit. Run the four gates listed in the README Checks section to get the live numbers.
 
 **Confidence in the scoping/discovery/routing logic: high.** The platform case-sensitivity edge that was previously a `known_gap` is now closed by case-insensitive normalisation in `_scope_records`. Tool-generated coverage is now available: `pytest-cov` and the Vitest `@vitest/coverage-v8` provider are wired into CI, so a hard number can be produced by a CI run.
 
-## Coverage (measured by inspection, not a tool)
+## Coverage
 
-Tool-generated coverage unavailable in this environment. Per-module branch coverage of the *changed* logic:
+Coverage tooling (pytest-cov and @vitest/coverage-v8) is wired into CI; the branch table below documents coverage of the changed logic by inspection, and a hard tool-measured number is produced on each CI run.
 
 | Module / function | Branches covered | Not covered (and why) |
 |---|---|---|

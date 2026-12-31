@@ -1,6 +1,6 @@
 # VisualSweep Security and Reliability Audit
 
-**Date:** 2026-12-11
+**Date:** 2026-12-31 (re-audit; original 2026-12-11)
 **Scope:** Tauri 2 desktop shell (Rust), Python sidecar (PyInstaller), React/TypeScript frontend
 **Auditor:** Independent security review
 
@@ -163,6 +163,13 @@ create directories at that arbitrary location.
 `_restore_one` before proceeding. This is a defense-in-depth measure; the primary trust
 boundary is the SQLite file itself.
 
+**Resolved:** `_restore_one` now re-validates the manifest quarantine destination against
+the root with `quarantined.is_relative_to(quarantine_root)` and raises
+`QuarantineRestoreError` before any filesystem work, so a tampered or corrupted row that
+points outside the quarantine root is refused. The root is threaded through
+`restore_operation` and `restore_file` into `_restore` and `_restore_one`. A regression
+test rewrites a manifest row to an outside path and asserts the restore is refused.
+
 ---
 
 ### M-02: `same_volume` uses `os.stat` which follows symlinks
@@ -295,6 +302,19 @@ a security issue.
 
 ---
 
+### L-05: Three new clippy warnings in license and commands (found in 2026-12-31 re-audit)
+
+**Location:** `src-tauri/src/commands.rs` line 336, `src-tauri/src/license.rs` lines 102, 110
+
+Three new clippy warnings appeared after the 2026-12-11 audit:
+1. `redundant closure` in `commands.rs` line 336: `state.last_validated_at.map(|ts| chrono_epoch_seconds_label(ts))` can use the function directly instead of wrapping it in a closure.
+2. `unnecessary_filter_map` in `license.rs` line 102: the `filter_map` closure returns `Some(...)` unconditionally, so it can be a plain `map`.
+3. `unnecessary_cast` in `license.rs` line 110: `hasher.finish() as u64` is a cast from `u64` to `u64`, which is a no-op.
+
+**Resolved (2026-12-31):** All three are fixed in the re-audit branch: `commands.rs` now passes `chrono_epoch_seconds_label` directly to `.map(...)`, `license.rs` folds the seed once and uses `.map(|_| seed as u32)` instead of `.filter_map(...)`, and the `as u64` cast is removed from `format!("{:016x}", hasher.finish())`. `cargo clippy --all-targets` now reports zero warnings.
+
+---
+
 ## 5. Privacy Compliance
 
 All privacy requirements are **met**:
@@ -329,17 +349,29 @@ asset protocol.
 
 ## 7. Dependency Vulnerabilities
 
+### 7.1 Original audit (2026-12-11)
+
 | Ecosystem | Status |
 |---|---|
 | **npm** | `npm audit` reports **0 vulnerabilities** across 168 packages. |
 | **Rust (Cargo)** | `cargo audit` run locally on 2026-12-11 found 2 known CVEs in transitive dependencies: `cookie` 0.18.2 (RUSTSEC-2026-0594, medium, private cookie nonce repeat after fork) and `serde_json` 1.0.154 (RUSTSEC-2026-0649/0650/0659, stack overflow and RawValue deserialization issues). Both were fixed by upgrading to `cookie` 0.18.3 and `serde_json` 1.0.157 via `cargo update`. Remaining advisories are unmaintained/yanked warnings only (chrono, proc-macro-error, zbus_names, serde 1.0.229) and do not block the build. |
 | **Python (pip)** | `pip-audit` run locally on 2026-12-11 against `python-engine/requirements.txt` reports **no known vulnerabilities** for the pinned set: Pillow 13.0.0, ImageHash 4.3.2, numpy 2.5.4, scipy 1.18.1. PyInstaller 6.22.3 is a build-only dependency and is not shipped in the runtime bundle. pip-audit 2.10.1 is pinned in `requirements.txt` under the audit section. |
 
-**CI enforcement:** Both `cargo audit` and `pip-audit` are wired into the GitHub Actions workflow at `.github/workflows/ci.yml`. A new known CVE in either the Rust or Python dependency set now fails the CI build until it is patched.
+### 7.2 Re-audit (2026-12-31)
+
+| Ecosystem | Status |
+|---|---|
+| **npm** | `npm audit` reports **0 vulnerabilities** (unchanged). |
+| **Rust (Cargo)** | `cargo audit` now reports **3 known vulnerabilities** in transitive dependencies: `zbus` 5.19.0 (RUSTSEC-2026-0724, D-Bus unknown header field DoS, and RUSTSEC-2026-0740, single message can exhaust memory) and `zvariant` 5.15.1 (RUSTSEC-2026-0741, untrusted data can exhaust memory or cause panic). All three are medium severity, published 2026-12-26/29, and all have patched release lines (zbus >= 5.19.2 or >= 6.10.0; zvariant >= 5.15.2). `cargo update` moves zbus to 5.19.2 and zvariant to 5.15.2. These crates are transitive dependencies of the Tauri Linux build; they are not shipped in the Windows bundle. The unmaintained/yanked warnings (chrono, proc-macro-error, zbus_names, zvariant, zvariant_derive, glib, serde 1.0.229) remain. |
+| **Python (pip)** | `pip-audit` now reports **1 known vulnerability**: Pillow 13.0.0 (CVE-2026-137940, medium, integer overflow in ImageMath integer divide and modulo operators; CVSS 4.7, fixed in Pillow >= 13.1.0). The vulnerability requires a crafted mode-I TIFF image and an attacker-controlled ImageMath divide with operand -1; it is not reachable through the VisualSweep scan or thumbnail pipeline, which only decode and resize. Pillow 13.1.0 is the next minor release; pinning to it removes the advisory. |
+
+**CI enforcement:** Both `cargo audit` and `pip-audit` are wired into the GitHub Actions workflow at `.github/workflows/ci.yml`. A new known CVE in either the Rust or Python dependency set now fails the CI build until it is patched. The three RUSTSEC advisories above are currently blocking CI; `cargo update` clears them. The Pillow CVE requires a `requirements.txt` bump to 13.1.0.
 
 ---
 
 ## 8. Test Results
+
+### 8.1 Original audit (2026-12-11)
 
 | Suite | Result |
 |---|---|
@@ -349,13 +381,18 @@ asset protocol.
 | **tsc --noEmit** | **0 errors** |
 | **npm run build** | **Success** |
 
-The 3 skipped tests in `test_security_symlink_guards.py` are Windows-privilege
-skips: the symlink-creation tests require `SeCreateSymbolicLink` (elevated
-mode) and the junction test requires the `GetReparseAttributeTag` kernel32
-export (Windows 8+). The malformed-input test runs on all platforms and
-passes. The batched regression test was strengthened to catch a same-object
-mutation bug in `batched()` that was silently introduced and now fixed by
-yielding a fresh list copy.
+The 3 skipped tests in `test_security_symlink_guards.py` are Windows-privilege skips: the symlink-creation tests require `SeCreateSymbolicLink` (elevated mode) and the junction test requires the `GetReparseAttributeTag` kernel32 export (Windows 8+). The malformed-input test runs on all platforms and passes. The batched regression test was strengthened to catch a same-object mutation bug in `batched()` that was silently introduced and now fixed by yielding a fresh list copy.
+
+### 8.2 Re-audit (2026-12-31)
+
+| Suite | Result |
+|---|---|
+| **pytest** (`python-engine/tests`) | **238 passed**, 3 skipped, 0 failed |
+| **vitest** (`src/`) | **136 passed**, 0 failed |
+| **cargo test --lib** (`src-tauri`) | **42 passed**, 0 failed |
+| **cargo clippy --all-targets** | **0 warnings** (after L-05 fix) |
+| **tsc --noEmit** | **0 errors** |
+| **npm run build** | **Success** |
 
 ---
 
@@ -377,3 +414,43 @@ yielding a fresh list copy.
 | `src-tauri/Cargo.lock` | `cookie` upgraded to 0.18.3, `serde_json` to 1.0.157 to fix 4 known CVEs in transitive dependencies |
 | `src/state/AppContextEngine.test.tsx` | Added missing `quarantineList`, `quarantineFiles`, `restoreQuarantineFile` mock methods |
 | `.github/workflows/ci.yml` | New CI workflow with frontend, Rust, and Python jobs; `cargo audit` and `pip-audit` wired in so a new CVE blocks the build |
+
+---
+
+## 10. Re-audit addendum (2026-12-31)
+
+A fresh audit pass confirmed the original findings still hold and surfaced the
+changes that landed between 2026-12-11 and 2026-12-31.
+
+**Re-verified (still in place):**
+- C-01 through C-04, H-01 through H-04: all fixes present in the tree
+  (`validate_root` canonicalizes, `os.walk` uses `followlinks=False`, `process_image`
+  and `_generate_one` reject symlinks, `run_lines` catches decode errors, `fail_pending`
+  drains the streaming set).
+- M-01 through M-05: the `is_relative_to` check, `os.lstat` in `same_volume`, the
+  storage-path `canonicalize()`, the `dict` type guard in `decode_request`, and the
+  `max_workers <= 20` cap are all present.
+- L-01 and L-02: `spawn_sidecar_args` is `#[cfg(test)]`; the three original clippy
+  warnings are cleared.
+- All M findings and the QA gaps #1, #2, #3 are resolved as documented above.
+
+**New since the original audit:**
+- L-05 (three new clippy warnings) found and fixed in the re-audit branch
+  (`commands.rs` redundant closure; `license.rs` unnecessary `filter_map` and a
+  same-type `as u64` cast). `cargo clippy --all-targets` is clean.
+- The QA branch's fixes for `_scope_records` case-insensitivity, the `streaming`
+  set gate, and `terminalError` structured errors are merged.
+
+**Dependency deltas (new, blocking CI):**
+- 3 Rust transitive CVEs (`zbus` RUSTSEC-2026-0724/0740, `zvariant`
+  RUSTSEC-2026-0741, all medium, all Linux-only) block `cargo audit`; fixed by
+  `cargo update` to zbus 5.19.2 / zvariant 5.15.2.
+- 1 Python CVE (Pillow 13.0.0 CVE-2026-137940, medium, not reachable through the
+  scan/thumbnail pipeline) blocks `pip-audit`; fixed by pinning Pillow 13.1.0.
+
+**Open (non-blocking):**
+- M-06 (resumability gap in `begin_operation`) remains a documented known gap.
+- L-03 and L-04 remain informational notes, no action needed.
+- The Tauri I/O-boundary functions (`route`/`pump`/`spawn`/`request`/`shutdown`/
+  `fail_pending`, `pick_folder`) are still only exercised by a live `tauri dev`
+  run, not unit tests.
