@@ -289,7 +289,7 @@ mod tests {
                 {"path": "a.jpg", "file": inside.to_string_lossy().to_string()}
             ]
         });
-        let payload = safe_thumbnail_payload(result, &canonical_dotdot.to_string_lossy().to_string());
+        let payload = safe_thumbnail_payload(result, &canonical_dotdot.to_string_lossy());
         assert_eq!(payload["thumbnails"].as_array().expect("an array").len(), 1);
 
         let _ = std::fs::remove_dir_all(&temp);

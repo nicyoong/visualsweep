@@ -35,6 +35,10 @@ pub fn classify_line(line: &str) -> Option<EngineAction> {
 }
 
 /// The command line arguments used to launch the packaged sidecar binary.
+///
+/// Kept so the arg shape is unit tested even though `sidecar::spawn` builds
+/// the args inline today.
+#[cfg(test)]
 pub fn spawn_sidecar_args(db_path: &Path) -> Vec<String> {
     vec!["--db".to_string(), db_path.to_string_lossy().into_owned()]
 }
